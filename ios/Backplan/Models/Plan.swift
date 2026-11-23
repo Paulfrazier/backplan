@@ -135,7 +135,7 @@ struct Step: Codable, Identifiable, Hashable {
 /// crashed the app on the next launch (`PlanStore.init` → `publishSleepLeft`
 /// sums `totalMinutes`), every launch, until the app was deleted.
 enum DurationMath {
-    /// ~19 months. Far past any real step, small enough that summing any
+    /// About 23 months. Far past any real step, small enough that summing any
     /// number of steps and multiplying by 60 (seconds) can never overflow.
     static let maxMinutes = 1_000_000
 
