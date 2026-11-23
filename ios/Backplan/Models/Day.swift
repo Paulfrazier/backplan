@@ -69,10 +69,7 @@ struct DayBlock: Codable, Identifiable, Hashable, Sendable {
     var isPlan: Bool { steps != nil }
 
     /// Same normalization as `Step.minutes` / the web `stepMinutes`.
-    var minutes: Int {
-        guard duration.isFinite, duration >= 0 else { return 0 }
-        return unit == .hr ? Int((duration * 60).rounded()) : Int(duration.rounded())
-    }
+    var minutes: Int { DurationMath.minutes(duration, unit: unit) }
 }
 
 struct DayPlan: Codable, Equatable, Sendable {

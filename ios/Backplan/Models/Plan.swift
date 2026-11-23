@@ -121,10 +121,31 @@ struct Step: Codable, Identifiable, Hashable {
     var travel: Travel?
 
     /// Normalized duration in whole minutes, matching the web `stepMinutes`:
-    /// clamps negatives/NaN to 0, rounds, converts hours → minutes.
-    var minutes: Int {
+    /// clamps negatives/NaN to 0, rounds, converts hours → minutes. Unlike the
+    /// web, also capped at `DurationMath.maxMinutes`: Swift traps where JS doesn't.
+    var minutes: Int { DurationMath.minutes(duration, unit: unit) }
+}
+
+/// The one place a user-typed `Double` duration becomes an `Int` of minutes.
+///
+/// The duration fields are free-form `TextField(value:format: .number)`, so
+/// "1000000000000000000000" is a legal entry. Swift traps on `Int(Double)` when
+/// the value is out of range, and on `Int` overflow in `mins * 60` / `+=` — and
+/// since every edit is persisted before anything reads it back, one such entry
+/// crashed the app on the next launch (`PlanStore.init` → `publishSleepLeft`
+/// sums `totalMinutes`), every launch, until the app was deleted.
+enum DurationMath {
+    /// ~19 months. Far past any real step, small enough that summing any
+    /// number of steps and multiplying by 60 (seconds) can never overflow.
+    static let maxMinutes = 1_000_000
+
+    /// Negative / non-finite → 0 (as before); otherwise rounded and capped.
+    static func minutes(_ duration: Double, unit: DurationUnit) -> Int {
         guard duration.isFinite, duration >= 0 else { return 0 }
-        return unit == .hr ? Int((duration * 60).rounded()) : Int(duration.rounded())
+        // Cap in Double space, before converting: `duration * 60` can itself be
+        // +inf, which `min` handles.
+        let raw = unit == .hr ? duration * 60 : duration
+        return Int(min(raw, Double(maxMinutes)).rounded())
     }
 }
 

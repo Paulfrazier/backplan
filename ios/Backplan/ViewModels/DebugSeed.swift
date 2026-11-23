@@ -550,6 +550,28 @@ extension DebugSeed {
         // 5e. Tonight widget == the bridge; wake-up sheet; deep links.
         selfCheckTonight(at: at, key: key) { check($0, $1, $2) }
 
+        // 5f. An absurdly long typed duration clamps instead of trapping. Before
+        // the cap, `Int(1e30)` (and `mins * 60` / `totalMin +=` for 1e17+)
+        // crashed the app — on every launch once the value was persisted.
+        do {
+            let cap = DurationMath.maxMinutes
+            let huge = Step(name: "huge", duration: 1e30, unit: .min)
+            let hugeHr = Step(name: "huge hr", duration: 1e30, unit: .hr)
+            let inf = Step(name: "inf", duration: .infinity, unit: .min)
+            check("1e30 min clamps to the cap", huge.minutes == cap, "\(huge.minutes)")
+            check("1e30 hr clamps to the cap", hugeHr.minutes == cap, "\(hugeHr.minutes)")
+            check("non-finite / negative stay 0",
+                  inf.minutes == 0 && Step(duration: -5, unit: .min).minutes == 0 && Step(duration: .nan).minutes == 0)
+            check("ordinary durations are unchanged",
+                  Step(duration: 1.5, unit: .hr).minutes == 90 && Step(duration: 7.4, unit: .min).minutes == 7
+                    && Step(duration: 0.5, unit: .min).minutes == 1 && Step(duration: 2, unit: .hr).minutes == 120)
+            check("a huge day block clamps too", DayBlock(duration: 1e30, unit: .hr).minutes == cap)
+            let plan = Plan(eventName: "", target: "21:00", day: .today, steps: [huge, hugeHr, huge], baseDate: key(0))
+            let r = BackwardsPlanner.compute(plan, now: at(0, 12, 0))
+            check("a plan of huge steps still computes", plan.totalMinutes == 3 * cap && r.totalMinutes == 3 * cap,
+                  "\(plan.totalMinutes) \(r.totalMinutes)")
+        }
+
         // 6. Copy.
         let track = SleepTrack.make(
             evening: Plan(target: "21:00", steps: [Step(name: "Wind down", duration: 30)]),
