@@ -38,6 +38,7 @@ struct PlanView: View {
                     planTabsSection
                     resultSection(result)
                     if let linked = store.linkedTemplate { linkBanner(linked) }
+                    if let draft = store.draft { draftBanner(draft) }
                     bridgeSection
                     targetSection(store: $store)
                 }
@@ -530,7 +531,8 @@ struct PlanView: View {
                     Button {
                         startAddToDay()
                     } label: {
-                        Label("Add to Day", systemImage: "calendar.badge.plus")
+                        Label(store.wrappedValue.planInDay ? "Show in Day" : "Add to Day",
+                              systemImage: store.wrappedValue.planInDay ? "calendar" : "calendar.badge.plus")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.bpInk)
                             .padding(.horizontal, 14).padding(.vertical, 9)
@@ -584,23 +586,30 @@ struct PlanView: View {
     /// Shown while the open plan writes through to a template and its Day blocks.
     private func linkBanner(_ template: Template) -> some View {
         Section {
-            HStack(spacing: 10) {
-                Image(systemName: "link")
-                    .foregroundStyle(.bpPurpleElectric)
-                (Text("Linked to your Day as ") + Text(template.name).bold().foregroundColor(.bpPurple)
-                    + Text(" — edits here update it."))
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Button(action: backToDay) {
+                        Label("Back to your day", systemImage: "chevron.left")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14).padding(.vertical, 9)
+                            .neoPill(fill: .bpPurpleElectric)
+                    }
+                    .buttonStyle(.plain)
+                    Spacer(minLength: 4)
+                    Menu {
+                        Button("Unlink", systemImage: "link.badge.plus", role: .destructive) { store.unlink() }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.title3)
+                            .foregroundStyle(.bpPurpleElectric)
+                    }
+                    .accessibilityLabel("Link options")
+                }
+                (Text(Image(systemName: "link")) + Text(" ") + Text(template.name).bold().foregroundColor(.bpPurple)
+                    + Text(" is in your Day. Edits here update it."))
                     .font(.footnote)
                     .foregroundStyle(.bpInk)
-                Spacer(minLength: 4)
-                Menu {
-                    Button("Open Day", systemImage: "calendar") { mode = "day" }
-                    Button("Unlink", systemImage: "link.badge.plus", role: .destructive) { store.unlink() }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.title3)
-                        .foregroundStyle(.bpPurpleElectric)
-                }
-                .accessibilityLabel("Link options")
             }
             .padding(12)
             .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xF3EEFC)))
@@ -609,7 +618,51 @@ struct PlanView: View {
         }
     }
 
+    /// Unsaved work set aside when a Day block's plan was opened over it.
+    private func draftBanner(_ draft: Plan) -> some View {
+        let title = draft.eventName.trimmingCharacters(in: .whitespaces)
+        let n = draft.steps.count
+        return Section {
+            VStack(alignment: .leading, spacing: 10) {
+                (Text(Image(systemName: "tray.and.arrow.down")) + Text(" Your earlier plan ")
+                    + Text(title.isEmpty ? "(\(n) step\(n == 1 ? "" : "s"))" : "“\(title)”").bold()
+                    + Text(" is set aside."))
+                    .font(.footnote)
+                    .foregroundStyle(.bpInk)
+                HStack(spacing: 10) {
+                    Button { store.restoreDraft() } label: {
+                        Text("Bring it back")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.bpInk)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .neoPill(fill: .bpCard)
+                    }
+                    .buttonStyle(.plain)
+                    Button { store.draft = nil } label: {
+                        Text("Discard")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.bpMuted)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(.bpCard))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.bpRule, lineWidth: 2))
+            .plainRow()
+        }
+    }
+
+    /// Plan → Day, landing on (and outlining) this plan's block.
+    private func backToDay() {
+        store.requestBackToDay()
+        mode = "day"
+    }
+
     private func startAddToDay() {
+        // Already in the Day: go to it rather than add it twice.
+        if store.planInDay { backToDay(); return }
         if let name = store.addToDayName {
             addToDay(named: name)
         } else {

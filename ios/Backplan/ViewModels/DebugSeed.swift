@@ -399,6 +399,44 @@ extension DebugSeed {
         store.addPlanToDay(name: "Pick-up", moveDay: true)
         check("moving the Day lands it on the plan's date",
               store.day.effectiveDay() == store.plan.effectiveDay() && store.day.blocks.count == blocks + 1)
+
+        // 5a. Seamless Day ↔ Plan: open/convert/new without a replace prompt,
+        // the opened block follows the plan's time and title, and back again.
+        // Mirrors the web QA run in BACKLOG.
+        store.unlink()
+        store.day = DayPlan(date: .today, blocks: [DayBlock(name: "Climb", duration: 1, unit: .hr, at: "15:00")])
+        store.plan = Plan(eventName: "", target: "18:00", day: .today, steps: [Step(name: "Unsaved", duration: 10)])
+        store.draft = nil
+        let climb = store.day.blocks[0].id
+        check("make-it-a-plan needs no prompt", !store.setAsideWouldDiscard(for: nil))
+        store.blockToPlan(climb)
+        check("make-it-a-plan links and opens at the block's finish",
+              store.linkedTemplate?.name == "Climb" && store.plan.target == "16:00"
+                && store.plan.steps.map(\.name) == ["Climb"] && store.day.blocks[0].isPlan,
+              "\(store.linkedTemplate?.name ?? "nil") \(store.plan.target)")
+        check("unsaved plan was set aside", store.draft?.steps.first?.name == "Unsaved")
+        check("Add to Day becomes Show in Day", store.planInDay)
+        store.plan.target = "16:30"
+        check("opened block follows a target edit, done by",
+              store.day.blocks[0].at == "16:30" && store.day.blocks[0].edge == .end,
+              "\(store.day.blocks[0].at ?? "nil") \(store.day.blocks[0].edge)")
+        store.plan.eventName = "Climb gym"
+        check("retitling the plan renames block and template",
+              store.day.blocks[0].name == "Climb gym" && store.linkedTemplate?.name == "Climb gym")
+        store.day.blocks[0].name = "Bouldering"
+        check("renaming the block renames template and plan title",
+              store.linkedTemplate?.name == "Bouldering" && store.plan.eventName == "Bouldering",
+              "\(store.linkedTemplate?.name ?? "nil") / \(store.plan.eventName)")
+        store.requestBackToDay()
+        check("back to your day targets the block", store.dayScrollRequest == climb)
+        store.dayScrollRequest = nil
+        let np = store.newPlanBlock()
+        check("new plan opens linked and empty",
+              store.linkedTemplate?.name == "New plan" && store.plan.steps.isEmpty && store.dayFocusID == np)
+        check("linked plan isn't set aside", store.draft?.steps.first?.name == "Unsaved")
+        store.restoreDraft()
+        check("bring it back restores the unsaved plan unlinked",
+              store.plan.steps.first?.name == "Unsaved" && store.linkedTemplateID == nil && store.draft == nil)
         defaults.removePersistentDomain(forName: suite)
 
         // 5b. Sleep Left widget == the tracker card. Same inputs, same figure,

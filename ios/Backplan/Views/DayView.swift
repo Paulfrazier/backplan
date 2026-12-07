@@ -9,7 +9,16 @@ struct DayView: View {
     @State private var editMode: EditMode = .inactive
     @State private var expanded: Set<UUID> = DayView.debugExpanded
     @State private var scrollTarget: UUID?
-    @State private var pendingEdit: UUID?
+    /// A Day → Plan move waiting on "discard your older set-aside plan?".
+    @State private var pending: PendingOpen?
+    /// The block "Back to your day" landed on, outlined for a moment.
+    @State private var flashID: UUID?
+
+    enum PendingOpen: Equatable {
+        case open(UUID)
+        case makePlan(UUID)
+        case newPlan(Int?)
+    }
 
     var body: some View {
         // 30s is plenty: the hero's countdown is minute-granular.
@@ -44,13 +53,24 @@ struct DayView: View {
                 .safeAreaInset(edge: .bottom) {
                     VStack(spacing: 0) {
                         ArmBar(source: .day)
-                        DayTrayView { id in scrollTarget = id }
+                        DayTrayView(onAdd: { id in scrollTarget = id }, onNewPlan: { request(.newPlan(nil)) })
                     }
                 }
                 .onChange(of: scrollTarget) { _, id in
                     guard let id else { return }
                     withAnimation { proxy.scrollTo(id, anchor: .center) }
                     scrollTarget = nil
+                }
+                // Plan's "Back to your day": land on the block and outline it.
+                .onChange(of: store.dayScrollRequest, initial: true) { _, id in
+                    guard let id else { return }
+                    store.dayScrollRequest = nil
+                    scrollTarget = id
+                    withAnimation { flashID = id }
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        withAnimation { if flashID == id { flashID = nil } }
+                    }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -65,17 +85,18 @@ struct DayView: View {
         }
         .tint(.bpPurpleElectric)
         .confirmationDialog(
-            "Open this plan in the Plan tab?",
-            isPresented: Binding(get: { pendingEdit != nil }, set: { if !$0 { pendingEdit = nil } }),
+            "Set this plan aside instead?",
+            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
             titleVisibility: .visible
         ) {
-            Button("Open plan", role: .destructive) {
-                if let id = pendingEdit { openPlan(id) }
-                pendingEdit = nil
+            Button("Set aside and open", role: .destructive) {
+                if let p = pending { perform(p) }
+                pending = nil
             }
-            Button("Cancel", role: .cancel) { pendingEdit = nil }
+            Button("Cancel", role: .cancel) { pending = nil }
         } message: {
-            Text("It replaces the plan you have open there.")
+            // KEEP IN SYNC with the web setAsideOpenPlan confirm.
+            Text("You already have a plan set aside. The one open in Plan takes its place; the older one is discarded.")
         }
     }
 
@@ -100,8 +121,16 @@ struct DayView: View {
                         get: { expanded.contains(block.id) },
                         set: { if $0 { expanded.insert(block.id) } else { expanded.remove(block.id) } }
                     ),
-                    onEditPlan: { requestEdit(block.link) }
+                    onEditPlan: { request(.open(block.id)) },
+                    onMakePlan: { request(.makePlan(block.id)) }
                 )
+                .overlay {
+                    if flashID == block.id {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(Color.bpLime, lineWidth: 4)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .id(block.id)
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -117,7 +146,9 @@ struct DayView: View {
                 _ = provider.loadObject(ofClass: NSString.self) { obj, _ in
                     guard let payload = obj as? String, let item = TrayItem(payload: payload) else { return }
                     Task { @MainActor in
-                        if let id = s.addBlock(item, at: index), item == .flex || item == .anchor {
+                        if item == .newPlan {
+                            request(.newPlan(index))
+                        } else if let id = s.addBlock(item, at: index), item == .flex || item == .anchor {
                             scrollTarget = id
                         }
                     }
@@ -167,17 +198,24 @@ struct DayView: View {
         .padding(.vertical, 4)
     }
 
-    private func requestEdit(_ templateID: UUID?) {
-        guard let templateID else { return }
-        if store.editingWouldReplace(templateID) {
-            pendingEdit = templateID
-        } else {
-            openPlan(templateID)
+    /// Day → Plan, no "replace your plan?": unsaved work in Plan is set
+    /// aside. Asks only when that would discard an older set-aside plan.
+    private func request(_ p: PendingOpen) {
+        let link: UUID?
+        if case .open(let id) = p { link = store.day.blocks.first { $0.id == id }?.link } else { link = nil }
+        if store.setAsideWouldDiscard(for: link) {
+            pending = p
+            return
         }
+        perform(p)
     }
 
-    private func openPlan(_ templateID: UUID) {
-        store.editLinkedPlan(templateID)
+    private func perform(_ p: PendingOpen) {
+        switch p {
+        case .open(let id): store.openBlockInPlan(id)
+        case .makePlan(let id): store.blockToPlan(id)
+        case .newPlan(let index): store.newPlanBlock(at: index)
+        }
         mode = "plan"
     }
 

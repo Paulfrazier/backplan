@@ -2110,6 +2110,17 @@
     .link-banner .lb-text { flex: 1 1 220px; }
     .link-banner b { color: var(--purple); }
     .link-banner .btn { padding: 6px 12px; font-size: 13px; }
+    .link-banner .lb-back { flex: 0 0 auto; }
+    .draft-banner { border-color: var(--rule); background: #fff; }
+    .d-toplan {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 13px; font-weight: 700;
+      padding: 6px 10px;
+      border: var(--line-hair); border-radius: 8px;
+      background: #fff; color: var(--purple-electric);
+      cursor: pointer; white-space: nowrap;
+    }
+    .d-toplan:hover { border-color: var(--purple-electric); }
 
     .d-hint { font-size: 13px; color: var(--muted); margin: var(--s2) 0 0; }
     .d-hint[hidden] { display: none; }
@@ -2539,9 +2550,14 @@
     </section>
 
     <div class="link-banner" id="link-banner" hidden>
-      <span class="lb-text">🔗 Linked to your Day as <b id="link-name"></b> — edits here update it.</span>
-      <button type="button" class="btn ghost" id="link-open-day">Open Day</button>
+      <button type="button" class="btn primary lb-back" id="link-open-day">← Back to your day</button>
+      <span class="lb-text">🔗 <b id="link-name"></b> is in your Day — edits here update it.</span>
       <button type="button" class="btn ghost" id="link-unlink">Unlink</button>
+    </div>
+    <div class="link-banner draft-banner" id="draft-banner" hidden>
+      <span class="lb-text">📥 Your earlier plan <b id="draft-name"></b> is set aside.</span>
+      <button type="button" class="btn" id="draft-restore">Bring it back</button>
+      <button type="button" class="btn ghost" id="draft-discard">Discard</button>
     </div>
     <div class="card" id="target-card">
       <div class="target-row">
@@ -5770,17 +5786,32 @@
     // While the Plan is linked, every edit is written through to that template
     // and to every Day block made from it — so changing the pick-up plan here
     // changes the pick-up block in your day. Pins stay per block.
+    // The Day block the open linked plan came from (Edit plan / Make it a plan /
+    // New plan) or went to (Add to Day). "Back to your day" lands on it, and a
+    // target edit pins it. `var`: syncLinked can run before this line does.
+    var dayFocusId = null;
     function syncLinked() {
       if (!state.linked) return;
       const arr = loadTemplates();
       const i = arr.findIndex(t => t.name === state.linked);
       if (i < 0) { state.linked = null; renderLinkBanner(); return; }
       const was = arr[i].target;
+      // Retitling a linked plan renames it — template, Day block and all — so
+      // the block in your day reads what the plan says. Only on a change of
+      // title, and only to a name no other template has.
+      const title = (state.eventName || '').trim();
+      const renamed = title && title !== (arr[i].eventName || '').trim() && title !== arr[i].name &&
+        !arr.some(t => t.name === title);
+      if (renamed) renameTemplateIn(arr, i, title);
       arr[i] = planSnapshot(state.linked);
       saveTemplates(arr);
+      if (renamed) { renderChips(); renderLinkBanner(); }
       // A new target moves the block's pin with it — but only a pin still on
-      // the old target; one re-pinned in the Day is the Day's call.
-      refreshLinkedBlocks(arr, was !== arr[i].target ? { name: state.linked, from: was, to: arr[i].target } : null);
+      // the old target; one re-pinned in the Day is the Day's call. The block
+      // this plan was opened from always follows: setting the time in Plan is
+      // setting it for that block.
+      refreshLinkedBlocks(arr, was !== arr[i].target
+        ? { name: state.linked, from: was, to: arr[i].target, focus: dayFocusId } : null);
     }
     function refreshLinkedBlocks(templates, retime) {
       if (!dayLoaded) return;
@@ -5789,23 +5820,130 @@
       dayState.blocks.forEach((b, i) => {
         const t = b.link && byName.get(b.link);
         if (!t) return;
-        const at = retime && b.link === retime.name && b.at === retime.from ? retime.to : b.at;
-        dayState.blocks[i] = normalizeBlock({ ...b, at, steps: t.steps || [] });
+        const mine = retime && b.link === retime.name;
+        const focus = mine && retime.focus === b.id;
+        const at = focus || (mine && b.at === retime.from) ? retime.to : b.at;
+        const edge = focus ? 'end' : b.edge;
+        dayState.blocks[i] = normalizeBlock({ ...b, at, edge, steps: t.steps || [] });
         changed = true;
       });
       if (changed) persistDay();
     }
+    // Rename template `arr[i]` and everything linked to it: both plan halves'
+    // links, and Day blocks (their name too, unless renamed by hand). The
+    // caller saves `arr`.
+    function renameTemplateIn(arr, i, to) {
+      const from = arr[i].name;
+      arr[i] = { ...arr[i], name: to };
+      for (const p of [plans.evening, plans.morning]) if (p.linked === from) p.linked = to;
+      if (!dayLoaded) return;
+      let changed = false;
+      dayState.blocks.forEach(b => {
+        if (b.link !== from) return;
+        b.link = to;
+        if (b.name.trim() === from) {
+          b.name = to;
+          const input = $dList.querySelector(`.dgroup[data-id="${CSS.escape(b.id)}"] .d-name`);
+          if (input && input !== document.activeElement) input.value = to;
+        }
+        changed = true;
+      });
+      if (changed) persistDay();
+    }
+    // Day → Plan rename: a linked block's name is its plan's name.
+    function renameLinkedTemplate(from, to) {
+      if (!to || to === from) return;
+      const arr = loadTemplates();
+      const i = arr.findIndex(t => t.name === from);
+      if (i < 0 || arr.some(t => t.name === to)) return;
+      renameTemplateIn(arr, i, to);
+      // The plan's title follows when it was the block's name (or blank).
+      const followed = t => !(t || '').trim() || t.trim() === from;
+      if (followed(arr[i].eventName)) arr[i].eventName = to;
+      for (const p of [plans.evening, plans.morning]) {
+        if (p.linked === to && followed(p.eventName)) p.eventName = to;
+      }
+      saveTemplates(arr);
+      $eventInput.value = state.eventName;
+      renderChips();
+      renderLinkBanner();
+      persistLast();
+    }
     const $linkBanner = document.getElementById('link-banner');
+    const $draftBanner = document.getElementById('draft-banner');
+    const $sendToDay = document.getElementById('send-to-day');
     function renderLinkBanner() {
       $linkBanner.hidden = !state.linked;
       if (state.linked) document.getElementById('link-name').textContent = state.linked;
+      renderDraftBanner();
+      renderSendToDay();
+    }
+    // Once the plan is in your Day, "Add to Day" would only add it twice.
+    function planInDay() {
+      return !!state.linked && dayLoaded && dayState.blocks.some(b => b.link === state.linked);
+    }
+    function renderSendToDay() {
+      const shown = planInDay();
+      $sendToDay.textContent = shown ? '→ Show in Day' : '→ Add to Day';
+      $sendToDay.title = shown
+        ? 'This plan is already in your Day — go to its block'
+        : 'Add this plan to your Day as one block, done by the target time';
     }
     document.getElementById('link-unlink').addEventListener('click', () => {
       state.linked = null;
+      dayFocusId = null;
       persistLast();
       renderLinkBanner();
     });
-    document.getElementById('link-open-day').addEventListener('click', () => setAppMode('day'));
+    document.getElementById('link-open-day').addEventListener('click', () => backToDay());
+
+    // ── Set aside, not replaced. Opening a Day block's plan over unsaved,
+    // unlinked work in Plan used to ask "replace it?"; now that work is kept
+    // here, one slot, with a Bring it back button. (A linked plan never needs
+    // this — it already lives in its template.)
+    const KEY_DRAFT = 'backplan:draft';
+    function loadDraft() {
+      try {
+        const d = JSON.parse(localStorage.getItem(KEY_DRAFT) || 'null');
+        return d && Array.isArray(d.steps) ? d : null;
+      } catch { return null; }
+    }
+    function planIsBusy() {
+      return state.steps.some(s => (s.name && s.name.trim()) || stepMinutes(s) > 0);
+    }
+    // Returns false only when the user declines to replace an older draft.
+    function setAsideOpenPlan(forName) {
+      if (forName && state.linked === forName) return true;
+      if (state.linked || !planIsBusy()) return true;
+      if (loadDraft() && !confirm('You already have a plan set aside. Set this one aside instead? The older one is discarded.')) return false;
+      try { localStorage.setItem(KEY_DRAFT, JSON.stringify(planSnap(state))); } catch {}
+      return true;
+    }
+    function renderDraftBanner() {
+      const d = loadDraft();
+      $draftBanner.hidden = !d;
+      if (!d) return;
+      const title = (d.eventName || '').trim();
+      document.getElementById('draft-name').textContent = title
+        ? `“${title}”`
+        : `(${d.steps.length} step${d.steps.length === 1 ? '' : 's'})`;
+    }
+    document.getElementById('draft-restore').addEventListener('click', () => {
+      const d = loadDraft();
+      if (!d) return;
+      state.linked = null;
+      dayFocusId = null;
+      loadTemplateIntoPlan({ eventName: d.eventName, target: d.target, day: d.day, steps: d.steps });
+      if (validISO(d.baseDate)) state.baseDate = d.baseDate;
+      localStorage.removeItem(KEY_DRAFT);
+      persistLast();
+      renderLinkBanner();
+      compute();
+    });
+    document.getElementById('draft-discard').addEventListener('click', () => {
+      localStorage.removeItem(KEY_DRAFT);
+      renderDraftBanner();
+    });
     document.getElementById('save-template').addEventListener('click', () => {
       const suggested = (state.eventName || '').trim();
       const name = (prompt('Name this template:', suggested) || '').trim();
@@ -6401,6 +6539,7 @@
             </div>
             ${pin}
             <select class="d-place" aria-label="Where it happens"${places.length ? '' : ' disabled'}>${placeOpts}</select>
+            <button type="button" class="d-toplan" data-action="toplan" title="Break this block into steps in Plan — the block stays linked">✎ Make it a plan</button>
           </div>
         </div>`}`;
         g.innerHTML = html;
@@ -6591,6 +6730,7 @@
       const items = [
         { kind: 'flex', glyph: '+', label: 'Block', block: { name: '', duration: 30, unit: 'min' }, focus: true },
         { kind: 'anchor', glyph: '📌', label: 'Fixed time', block: { name: '', duration: 30, unit: 'min' }, pin: true, focus: true },
+        { kind: 'newplan', glyph: '✎', label: 'New plan', block: {} },
       ];
       DAY_PRESETS.forEach(p => items.push({ kind: 'preset', glyph: p.glyph, label: p.name, dur: durLabel(p), block: p }));
       // Saved Plan templates come in as one plan-block — "Pick-up routine"
@@ -6617,6 +6757,7 @@
     }
 
     function insertBlock(trayItem, idx, fromTap) {
+      if (trayItem.kind === 'newplan') { newPlanBlock(idx); return; }
       const block = normalizeBlock({ ...trayItem.block, id: undefined, at: null });
       const at = Math.max(0, Math.min(idx, dayState.blocks.length));
       dayState.blocks.splice(at, 0, block);
@@ -6646,7 +6787,13 @@
       const hit = blockFromEvent(e);
       if (!hit) return;
       const { b } = hit;
-      if (e.target.classList.contains('d-name')) b.name = e.target.value;
+      if (e.target.classList.contains('d-name')) {
+        const was = b.name;
+        b.name = e.target.value;
+        // A linked block's name *is* its plan's name: rename the template (and
+        // the open plan's title) with it, if the new name is free.
+        if (b.link && was.trim() === b.link) renameLinkedTemplate(b.link, b.name.trim());
+      }
       else if (e.target.classList.contains('d-duration')) b.duration = e.target.value === '' ? '' : Number(e.target.value);
       else if (e.target.classList.contains('d-at')) { if (e.target.value) b.at = e.target.value; }
       else return;
@@ -6678,15 +6825,10 @@
           b.at = toHHMM(round5(b.edge === 'end' ? it.end : it.start, false));
         }
       } else if (action === 'edit') {
-        const t = loadTemplates().find(t => t.name === b.link);
-        if (!t) return;
-        const busy = state.linked !== t.name &&
-          state.steps.some(s => (s.name && s.name.trim()) || stepMinutes(s) > 0);
-        if (busy && !confirm(`Open “${t.name}” in Plan? It replaces the plan you have open there.`)) return;
-        state.linked = t.name;
-        loadTemplateIntoPlan(t);
-        setAppMode('plan');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        openBlockInPlan(b.id);
+        return;
+      } else if (action === 'toplan') {
+        blockToPlan(b.id);
         return;
       } else if (action === 'bridge') {
         b.bridge = !b.bridge;
@@ -6874,6 +7016,7 @@
     // Plan → Day: the whole plan becomes one block, pinned "done by" its
     // target, slotted in where it falls chronologically.
     document.getElementById('send-to-day').addEventListener('click', () => {
+      if (planInDay()) { backToDay(); return; }
       if (!state.steps.length) return;
       // The block lands on the plan's real date. The Day only holds today or
       // tomorrow, one date at a time; a plan for the other one moves the Day
@@ -6913,14 +7056,88 @@
       const idx = computeDay().items.findIndex(it => it.start >= due);
       dayState.blocks.splice(idx < 0 ? dayState.blocks.length : idx, 0, block);
       persistDay();
+      dayFocusId = block.id;
       setAppMode('day');
-      const g = $dList.querySelector(`.dgroup[data-id="${CSS.escape(block.id)}"]`);
-      if (g) {
-        g.classList.add('d-new');
-        setTimeout(() => g.classList.remove('d-new'), 1500);
-        g.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      }
+      flashBlock(block.id);
     });
+
+    // ── Seamless Day ↔ Plan. A Day block and its plan are one thing seen at
+    // two zooms: open it from the Day and Plan shows the same date and finish
+    // time; edit it there and the block follows; "Back to your day" lands on
+    // it. Nothing asks "replace your plan?" — unsaved work is set aside.
+    function flashBlock(id) {
+      const g = id && $dList.querySelector(`.dgroup[data-id="${CSS.escape(id)}"]`);
+      if (!g) return;
+      g.classList.add('d-new');
+      setTimeout(() => g.classList.remove('d-new'), 1500);
+      g.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    function backToDay() {
+      const mine = b => !!state.linked && b.link === state.linked;
+      const focus = dayState.blocks.find(b => b.id === dayFocusId && mine(b)) || dayState.blocks.find(mine);
+      setAppMode('day');
+      if (focus) flashBlock(focus.id);
+    }
+    function uniqueTemplateName(base) {
+      const names = new Set(loadTemplates().map(t => t.name));
+      const root = (base || '').trim() || 'New plan';
+      if (!names.has(root)) return root;
+      for (let n = 2; ; n++) if (!names.has(`${root} ${n}`)) return `${root} ${n}`;
+    }
+    // `asideDone`: the caller already set the open plan aside.
+    function openBlockInPlan(id, asideDone) {
+      const it = computeDay().items.find(x => x.b.id === id);
+      if (!it || !it.b.link) return;
+      const arr = loadTemplates();
+      const ti = arr.findIndex(t => t.name === it.b.link);
+      if (ti < 0) return;
+      if (!asideDone && !setAsideOpenPlan(it.b.link)) return;
+      // Plan opens on the Day's date and this block's finish, titled with the
+      // block's name. Written into the template first: syncLinked would
+      // otherwise read it as a target edit and drag other blocks' pins along.
+      const target = it.b.at && it.b.edge === 'end' ? it.b.at : toHHMM(round5(it.end, false));
+      arr[ti] = { ...arr[ti], target, day: dayState.date, eventName: arr[ti].name };
+      saveTemplates(arr);
+      state.linked = arr[ti].name;
+      dayFocusId = id;
+      loadTemplateIntoPlan(arr[ti]);
+      state.baseDate = dayState.baseDate || todayISO();
+      persistLast();
+      renderLinkBanner();
+      setAppMode('plan');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    // A plain block becomes a plan of one step (itself), linked, and opens in
+    // Plan to be broken down. Its pin and place stay.
+    function blockToPlan(id) {
+      const i = dayState.blocks.findIndex(b => b.id === id);
+      const b = dayState.blocks[i];
+      if (!b || b.steps) return;
+      if (!setAsideOpenPlan(null)) return;
+      const name = uniqueTemplateName(b.name);
+      const steps = b.name.trim() || Number(b.duration) > 0
+        ? [{ name: b.name.trim(), duration: Number(b.duration) || 0, unit: b.unit }] : [];
+      const arr = loadTemplates();
+      arr.push({ name, eventName: name, target: state.target, day: dayState.date, steps });
+      saveTemplates(arr);
+      renderChips();
+      dayState.blocks[i] = normalizeBlock({ ...b, name, steps, link: name });
+      persistDay();
+      openBlockInPlan(id, true);
+    }
+    // Tray "New plan": an empty linked plan-block, straight into Plan.
+    function newPlanBlock(idx) {
+      if (!setAsideOpenPlan(null)) return;
+      const name = uniqueTemplateName('New plan');
+      const arr = loadTemplates();
+      arr.push({ name, eventName: name, target: state.target, day: dayState.date, steps: [] });
+      saveTemplates(arr);
+      renderChips();
+      const block = normalizeBlock({ name, steps: [], link: name });
+      dayState.blocks.splice(Math.max(0, Math.min(idx, dayState.blocks.length)), 0, block);
+      persistDay();
+      openBlockInPlan(block.id, true);
+    }
     $dDateToday.addEventListener('click', () => setDayDate('today'));
     $dDateTomorrow.addEventListener('click', () => setDayDate('tomorrow'));
 

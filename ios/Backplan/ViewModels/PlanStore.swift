@@ -59,6 +59,26 @@ final class PlanStore {
             let picked = day.date != oldValue.date && day.baseDate == oldValue.baseDate
             if picked || day.baseDate == nil { day.baseDate = LocalDay.key(Date()) }
             persistDay()
+            // A linked block's name is its plan's name (see `renameLinkedFromDay`).
+            renameLinkedFromDay(oldValue)
+        }
+    }
+    /// The Day block the open linked plan came from (Edit plan / Make it a
+    /// plan / New plan) or went to (Add to Day). "Back to your day" lands on
+    /// it, and a target edit in Plan pins it. Session-only.
+    var dayFocusID: UUID?
+    /// Set by Plan's "Back to your day"; DayView scrolls to it, flashes it and
+    /// clears it.
+    var dayScrollRequest: UUID?
+    /// Unsaved, unlinked work in Plan, set aside when a Day block's plan was
+    /// opened over it. One slot. KEEP IN SYNC with the web `backplan:draft`.
+    var draft: Plan? {
+        didSet {
+            if let draft, let data = try? JSONEncoder().encode(draft) {
+                defaults.set(data, forKey: "backplan.draft")
+            } else {
+                defaults.removeObject(forKey: "backplan.draft")
+            }
         }
     }
     /// True while `normalizeDates` writes, so the write isn't taken for an edit.
@@ -97,6 +117,7 @@ final class PlanStore {
         self.day = PlanStore.load(DayPlan.self, key: "backplan.day", from: defaults) ?? .seed
         let linked = defaults.string(forKey: "backplan.linked").flatMap(UUID.init(uuidString:))
         self.linkedTemplateID = templates.contains { $0.id == linked } ? linked : nil
+        self.draft = PlanStore.load(Plan.self, key: "backplan.draft", from: defaults)
         let cutoff = Date().addingTimeInterval(-7 * 24 * 3600)
         self.dayLegs = (PlanStore.load([String: DayLegCacheEntry].self, key: "backplan.daylegs", from: defaults) ?? [:])
             .filter { $0.value.fetchedAt > cutoff }

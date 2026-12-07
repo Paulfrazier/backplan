@@ -75,6 +75,9 @@ extension PlanStore {
             guard let t = templates.first(where: { $0.id == id }) else { return nil }
             // A template comes in as a linked plan-block, steps intact.
             block = DayBlock(name: t.name, steps: t.plan.steps, link: t.id)
+        case .newPlan:
+            // Not a plain add: it opens Plan. See `newPlanBlock`.
+            return newPlanBlock(at: index)
         }
         let at = min(max(index ?? day.blocks.count, 0), day.blocks.count)
         day.blocks.insert(block, at: at)
@@ -120,6 +123,16 @@ extension PlanStore {
             return
         }
         let next = plan.asTemplate
+        // Retitling a linked plan renames it (template and Day block) so the
+        // block reads what the plan says. Only on a change of title, and only
+        // to a name no other template has. KEEP IN SYNC with the web syncLinked.
+        let title = next.eventName.trimmingCharacters(in: .whitespaces)
+        if !title.isEmpty,
+           title != templates[idx].plan.eventName.trimmingCharacters(in: .whitespaces),
+           title != templates[idx].name,
+           !nameTaken(title, except: id) {
+            renameTemplate(at: idx, to: title)
+        }
         var moved: (link: UUID, from: String, to: String)?
         if templates[idx].plan != next {
             let was = templates[idx].plan.target
@@ -144,7 +157,16 @@ extension PlanStore {
                 blocks[i].steps = t.plan.steps
                 changed = true
             }
-            if let moved, moved.link == link, blocks[i].edge == .end, blocks[i].at == moved.from {
+            guard let moved, moved.link == link else { continue }
+            if blocks[i].id == dayFocusID {
+                // The block this plan was opened from: setting the time in
+                // Plan is setting it for that block.
+                if blocks[i].at != moved.to || blocks[i].edge != .end {
+                    blocks[i].at = moved.to
+                    blocks[i].edge = .end
+                    changed = true
+                }
+            } else if blocks[i].edge == .end, blocks[i].at == moved.from {
                 blocks[i].at = moved.to
                 changed = true
             }
@@ -225,23 +247,170 @@ extension PlanStore {
         let idx = dayResult().items.firstIndex { $0.start >= due } ?? day.blocks.count
         let block = DayBlock(name: trimmed, at: plan.target, edge: .end, steps: plan.steps, link: templateID)
         day.blocks.insert(block, at: idx)
+        dayFocusID = block.id
         return block.id
-    }
-
-    /// Day → Plan: open a linked block's plan, linked, so edits flow back.
-    func editLinkedPlan(_ templateID: UUID) {
-        guard let t = templates.first(where: { $0.id == templateID }) else { return }
-        // Set the link before the plan, so syncLinked writes to the right template.
-        linkedTemplateID = templateID
-        plan = t.plan
     }
 
     func unlink() {
         linkedTemplateID = nil
+        dayFocusID = nil
     }
 
-    /// Would opening a linked block's plan replace unsaved work in Plan?
-    func editingWouldReplace(_ templateID: UUID) -> Bool {
-        linkedTemplateID != templateID && hasMeaningfulSteps
+    // MARK: - Seamless Day ↔ Plan
+    //
+    // A Day block and its plan are one thing at two zooms: open it from the
+    // Day and Plan shows the same date and finish time; edit it there and the
+    // block follows; "Back to your day" lands on it. Nothing asks "replace
+    // your plan?": unsaved work is set aside in `draft`. KEEP IN SYNC with
+    // the web openBlockInPlan / blockToPlan / newPlanBlock / backToDay.
+
+    /// Is the open plan already a block in the Day? Then "Add to Day" would
+    /// only add it twice, so it becomes "Show in Day".
+    var planInDay: Bool {
+        guard let id = linkedTemplateID else { return false }
+        return day.blocks.contains { $0.link == id }
+    }
+
+    private func needsSetAside(for templateID: UUID?) -> Bool {
+        if let templateID, linkedTemplateID == templateID { return false }
+        return linkedTemplateID == nil && hasMeaningfulSteps
+    }
+
+    /// True when setting the open plan aside would discard an older draft,
+    /// the one case that still asks.
+    func setAsideWouldDiscard(for templateID: UUID?) -> Bool {
+        needsSetAside(for: templateID) && draft != nil
+    }
+
+    private func setAsideOpenPlan(for templateID: UUID?) {
+        if needsSetAside(for: templateID) { draft = plan }
+    }
+
+    func restoreDraft() {
+        guard let d = draft else { return }
+        linkedTemplateID = nil
+        dayFocusID = nil
+        plan = d
+        draft = nil
+    }
+
+    func uniqueTemplateName(_ base: String) -> String {
+        let trimmed = base.trimmingCharacters(in: .whitespaces)
+        let root = trimmed.isEmpty ? "New plan" : trimmed
+        if !nameTaken(root) { return root }
+        var n = 2
+        while nameTaken("\(root) \(n)") { n += 1 }
+        return "\(root) \(n)"
+    }
+
+    private func nameTaken(_ name: String, except id: UUID? = nil) -> Bool {
+        templates.contains { $0.id != id && $0.name.caseInsensitiveCompare(name) == .orderedSame }
+    }
+
+    /// Day → Plan: open a linked block's plan, linked, on the Day's date and
+    /// the block's finish time, titled with the block's name.
+    func openBlockInPlan(_ blockID: UUID, asideDone: Bool = false, now: Date = Date()) {
+        guard let item = dayResult(now: now).items.first(where: { $0.id == blockID }),
+              let link = item.block.link,
+              let ti = templates.firstIndex(where: { $0.id == link }) else { return }
+        if !asideDone { setAsideOpenPlan(for: link) }
+        let b = item.block
+        var p = templates[ti].plan
+        if let at = b.at, b.edge == .end {
+            p.target = at
+        } else {
+            p.target = DayPlanner.hhmm(DayPlanner.round5(item.end))
+        }
+        p.day = day.date
+        p.eventName = templates[ti].name
+        // Into the template first (dateless), so syncLinked doesn't read the
+        // open as a target edit and drag other blocks' pins along.
+        p.baseDate = nil
+        templates[ti].plan = p
+        // Set the link before the plan, so syncLinked writes to the right template.
+        linkedTemplateID = link
+        dayFocusID = blockID
+        p.baseDate = day.baseDate ?? LocalDay.key(now)
+        plan = p
+    }
+
+    /// A plain block becomes a plan of one step (itself), linked, and opens in
+    /// Plan to be broken down. Its pin and place stay.
+    func blockToPlan(_ blockID: UUID) {
+        guard let i = day.blocks.firstIndex(where: { $0.id == blockID }), !day.blocks[i].isPlan else { return }
+        setAsideOpenPlan(for: nil)
+        let b = day.blocks[i]
+        let name = uniqueTemplateName(b.name)
+        let trimmed = b.name.trimmingCharacters(in: .whitespaces)
+        let steps = !trimmed.isEmpty || b.minutes > 0 ? [Step(name: trimmed, duration: b.duration, unit: b.unit)] : []
+        let t = Template(name: name, plan: Plan(eventName: name, target: plan.target, day: day.date, steps: steps))
+        templates.append(t)
+        var nb = b
+        nb.name = name
+        nb.steps = steps
+        nb.link = t.id
+        day.blocks[i] = nb
+        openBlockInPlan(blockID, asideDone: true)
+    }
+
+    /// Tray "New plan": an empty linked plan-block, opened in Plan.
+    @discardableResult
+    func newPlanBlock(at index: Int? = nil) -> UUID {
+        setAsideOpenPlan(for: nil)
+        let name = uniqueTemplateName("New plan")
+        let t = Template(name: name, plan: Plan(eventName: name, target: plan.target, day: day.date, steps: []))
+        templates.append(t)
+        let block = DayBlock(name: name, steps: [], link: t.id)
+        day.blocks.insert(block, at: min(max(index ?? day.blocks.count, 0), day.blocks.count))
+        openBlockInPlan(block.id, asideDone: true)
+        return block.id
+    }
+
+    /// Plan → Day: ask DayView to land on this plan's block.
+    func requestBackToDay() {
+        guard let id = linkedTemplateID else { return }
+        let focus = day.blocks.first { $0.id == dayFocusID && $0.link == id } ?? day.blocks.first { $0.link == id }
+        dayScrollRequest = focus?.id
+    }
+
+    // MARK: - Names follow
+
+    /// Rename template `idx`, and Day blocks still carrying its old name.
+    private func renameTemplate(at idx: Int, to name: String) {
+        let from = templates[idx].name
+        let id = templates[idx].id
+        templates[idx].name = name
+        var blocks = day.blocks
+        var changed = false
+        for i in blocks.indices where blocks[i].link == id
+            && blocks[i].name.trimmingCharacters(in: .whitespaces) == from {
+            blocks[i].name = name
+            changed = true
+        }
+        if changed { day.blocks = blocks }
+    }
+
+    /// Day → Plan rename, from `day.didSet`: a linked block renamed away from
+    /// its template's name renames the template, and the plan's title when
+    /// that was the block's name (or blank).
+    func renameLinkedFromDay(_ old: DayPlan) {
+        let before = Dictionary(old.blocks.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        for b in day.blocks {
+            guard let link = b.link, let was = before[b.id], was != b.name,
+                  let ti = templates.firstIndex(where: { $0.id == link }),
+                  was.trimmingCharacters(in: .whitespaces) == templates[ti].name else { continue }
+            let to = b.name.trimmingCharacters(in: .whitespaces)
+            let from = templates[ti].name
+            guard !to.isEmpty, to != from, !nameTaken(to, except: link) else { continue }
+            func followed(_ t: String) -> Bool {
+                let x = t.trimmingCharacters(in: .whitespaces)
+                return x.isEmpty || x == from
+            }
+            var t = templates[ti]
+            t.name = to
+            if followed(t.plan.eventName) { t.plan.eventName = to }
+            templates[ti] = t
+            if linkedTemplateID == link, followed(plan.eventName) { plan.eventName = to }
+        }
     }
 }

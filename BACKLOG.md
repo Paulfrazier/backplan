@@ -5,6 +5,38 @@ Roadmap for features beyond the MVP. Backplan is a single-file static app
 no-backend / client-only solutions where possible.
 
 ## Done
+- [x] **Seamless Day ↔ Plan** — web + iOS. Paul (Dec 7): "need it more seamless
+  to go between day view and plan view, and be able to start a plan in day view,
+  can pull you into plan view." A Day block and its plan are now one thing at
+  two zooms. His phone showed the friction: two "New thing 123…" blocks from
+  pressing Add to Day twice.
+  - **Day → Plan without a prompt.** "Edit plan" no longer asks "replace the plan
+    you have open?". Unsaved, unlinked work in Plan is *set aside* (one slot,
+    `backplan:draft` / `backplan.draft`) with a "Bring it back / Discard" banner
+    in Plan. A linked plan is never set aside (it lives in its template). The one
+    remaining prompt: setting aside would discard an *older* set-aside plan.
+  - **Opens on the Day's terms.** Plan opens on the Day's date, the block's
+    finish time (its "done by" pin, else its computed end rounded to 5) and
+    titled with the block's name. Written into the template first so syncLinked
+    doesn't read the open as a target edit.
+  - **Start a plan in Day.** Tray chip "New plan" (an empty linked plan-block,
+    straight into Plan; draggable too) and "Make it a plan" on any plain block
+    (becomes a one-step plan of itself, pin and place kept). Names are made
+    unique ("New plan 2").
+  - **The opened block follows.** A target edit in Plan pins *that* block "done
+    by" the new time (`dayFocusId` / `dayFocusID`, session-only), even if it was
+    floating. Other blocks of the same template keep the old rule (follow only if
+    still pinned at the old target).
+  - **Names follow both ways.** Retitling a linked plan ("What's it for?")
+    renames its template and blocks; renaming a linked block in the Day renames
+    the template and the plan's title (if that matched or was blank). Only to a
+    free name. Web links blocks by template *name*, so a rename rewrites
+    `b.link` and both plan halves' `linked`; iOS links by UUID.
+  - **Plan → Day.** Link banner leads with "← Back to your day", which lands on
+    and flashes the block. "Add to Day" becomes "Show in Day" once the linked
+    plan has a block, so it can't be added twice.
+  - Verified: web headless run of every path; iOS `-BPSelfCheck` section 5a (11
+    new checks, 155/155 pass). On-device taps unverified.
 - [x] **Simple mode (default skin)** — web + iOS. Paul (Dec 6): "it was a bit
   confusing with all the options we've added … need to be able to do a plan
   easily." A third skin beside Classic and Now, and now the default: one plan

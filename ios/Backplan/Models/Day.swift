@@ -139,6 +139,8 @@ enum TrayItem: Identifiable, Hashable {
     case anchor
     case preset(Int)
     case template(UUID)
+    /// An empty linked plan-block that opens straight into Plan.
+    case newPlan
 
     var id: String { payload }
 
@@ -149,6 +151,7 @@ enum TrayItem: Identifiable, Hashable {
         case .anchor: return "bp.anchor"
         case .preset(let i): return "bp.preset.\(i)"
         case .template(let id): return "bp.tpl.\(id.uuidString)"
+        case .newPlan: return "bp.newplan"
         }
     }
 
@@ -156,6 +159,7 @@ enum TrayItem: Identifiable, Hashable {
         switch payload {
         case "bp.flex": self = .flex
         case "bp.anchor": self = .anchor
+        case "bp.newplan": self = .newPlan
         default:
             if payload.hasPrefix("bp.preset."), let i = Int(payload.dropFirst("bp.preset.".count)) {
                 self = .preset(i)

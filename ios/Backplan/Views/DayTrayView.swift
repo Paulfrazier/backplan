@@ -6,6 +6,8 @@ struct DayTrayView: View {
     @Environment(PlanStore.self) private var store
     /// Called with the new block's id after a tap-add, so the list can scroll to it.
     let onAdd: (UUID) -> Void
+    /// The "New plan" chip: DayView makes the block and opens Plan.
+    let onNewPlan: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -18,6 +20,7 @@ struct DayTrayView: View {
                 HStack(spacing: 8) {
                     chip(.flex, symbol: "plus", label: "Block", fill: .bpLimeTint)
                     chip(.anchor, symbol: "pin.fill", label: "Fixed time", fill: Color(hex: 0xEFE6FB))
+                    chip(.newPlan, symbol: "pencil", label: "New plan", fill: Color(hex: 0xFFF6E0))
                     ForEach(TrayItem.presets.indices, id: \.self) { i in
                         let p = TrayItem.presets[i]
                         chip(.preset(i), symbol: p.symbol, label: p.name,
@@ -47,7 +50,7 @@ struct DayTrayView: View {
 
     private func chip(_ item: TrayItem, symbol: String, label: String, detail: String? = nil, fill: Color) -> some View {
         Button {
-            if let id = store.addBlock(item) { onAdd(id) }
+            if item == .newPlan { onNewPlan() } else if let id = store.addBlock(item) { onAdd(id) }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: symbol)

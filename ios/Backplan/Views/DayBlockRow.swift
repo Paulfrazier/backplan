@@ -13,6 +13,8 @@ struct DayBlockRow: View {
     let now: Date
     @Binding var expanded: Bool
     let onEditPlan: () -> Void
+    /// Plain blocks only: break this block into steps in Plan, linked.
+    let onMakePlan: () -> Void
 
     @FocusState private var durationFocused: Bool
 
@@ -89,6 +91,14 @@ struct DayBlockRow: View {
                 placeMenu
             }
             pinControls
+            Button(action: onMakePlan) {
+                Label("Make it a plan", systemImage: "pencil")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(.bpPurpleElectric)
+                    .chip(fill: .bpCard)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Breaks this block into steps in Plan. The block stays linked.")
         }
     }
 
