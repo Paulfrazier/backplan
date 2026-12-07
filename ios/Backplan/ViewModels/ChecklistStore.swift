@@ -8,6 +8,14 @@ final class ChecklistStore {
     var lists: [Checklist] {
         didSet { persist() }
     }
+    /// Set from a Plan step's checklist chip; ChecklistsView opens it and
+    /// clears it. `fromPlan` puts "Back to plan" on the run screen.
+    var openRequest: String?
+    var fromPlan = false
+    /// What the reminders were last scheduled from, so ticking items doesn't
+    /// reschedule them.
+    @ObservationIgnored private var reminderSig = ""
+
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -26,6 +34,38 @@ final class ChecklistStore {
 
     private func persist() {
         if let data = try? BPJSON.encoder().encode(lists) { defaults.set(data, forKey: Self.key) }
+        syncReminders()
+    }
+
+    /// One daily reminder per list with a time. KEEP IN SYNC: iOS only (the
+    /// web has no push).
+    private func syncReminders() {
+        let timed = lists.compactMap { l -> NotificationService.ChecklistReminder? in
+            guard let at = l.at else { return nil }
+            let parts = at.split(separator: ":").compactMap { Int($0) }
+            guard parts.count == 2 else { return nil }
+            let n = l.items.count
+            return .init(id: l.id, title: "\(l.glyph) \(l.name)",
+                         body: n == 0 ? "Time for this one." : "\(n) thing\(n == 1 ? "" : "s") to tick off.",
+                         hour: parts[0], minute: parts[1])
+        }
+        let sig = timed.map { "\($0.id)|\($0.title)|\($0.body)|\($0.hour):\($0.minute)" }.joined(separator: ";")
+        guard sig != reminderSig else { return }
+        reminderSig = sig
+        Task { await NotificationService.shared.syncChecklistReminders(timed) }
+    }
+
+    func setTime(_ id: String, _ at: String?) {
+        guard let i = index(id) else { return }
+        lists[i].at = at
+        if at != nil { Task { _ = await NotificationService.shared.requestAuthorization() } }
+    }
+
+    /// Open a list's run screen from a Plan step.
+    func open(_ id: String, fromPlan: Bool) {
+        guard list(id) != nil else { return }
+        self.fromPlan = fromPlan
+        openRequest = id
     }
 
     func list(_ id: String) -> Checklist? { lists.first { $0.id == id } }

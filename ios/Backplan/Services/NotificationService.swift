@@ -80,6 +80,33 @@ final class NotificationService: Sendable {
         center.removePendingNotificationRequests(withIdentifiers: ids)
     }
 
+    struct ChecklistReminder: Sendable {
+        let id: String
+        let title: String
+        let body: String
+        let hour: Int
+        let minute: Int
+    }
+
+    /// Daily reminders for checklists with a time. Their own id prefix, so
+    /// arming or stopping a countdown (`cancelAll`) never touches them.
+    func syncChecklistReminders(_ reminders: [ChecklistReminder]) async {
+        let prefix = "backplan.checklist."
+        let stale = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
+        center.removePendingNotificationRequests(withIdentifiers: stale)
+        for r in reminders {
+            let content = UNMutableNotificationContent()
+            content.title = r.title
+            content.body = r.body
+            content.sound = .default
+            var when = DateComponents()
+            when.hour = r.hour
+            when.minute = r.minute
+            let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: true)
+            try? await center.add(UNNotificationRequest(identifier: prefix + r.id, content: content, trigger: trigger))
+        }
+    }
+
     /// Install the foreground presenter. Called once at launch, before any
     /// alert can fire.
     func installDelegate() {

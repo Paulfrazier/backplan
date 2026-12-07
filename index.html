@@ -2111,6 +2111,31 @@
     .link-banner b { color: var(--purple); }
     .link-banner .btn { padding: 6px 12px; font-size: 13px; }
     .link-banner .lb-back { flex: 0 0 auto; }
+    .cl-link-btn {
+      flex: 0 0 auto; width: 34px; height: 34px;
+      border: var(--line-hair); border-radius: 8px; background: #fff;
+      color: var(--muted); font-size: 16px; cursor: pointer;
+    }
+    .cl-link-btn.on { color: var(--purple-electric); border-color: var(--purple-electric); }
+    .step-cl { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+    .step-cl-label { font-size: 13px; color: var(--muted); width: 100%; }
+    .step-cl .qa-chip.on { border-color: var(--purple-electric); }
+    .step-cl .btn { padding: 6px 10px; font-size: 13px; }
+    .step-cl-open {
+      font-family: "Space Grotesk", sans-serif; font-size: 13px; font-weight: 700;
+      padding: 6px 10px; border: 1.5px solid var(--purple-electric); border-radius: 8px;
+      background: #f3eefc; color: var(--purple); cursor: pointer;
+    }
+    .step-cl-st { font-weight: 500; color: var(--muted); }
+    .cl-card.soon { border-color: var(--purple-electric); box-shadow: 4px 4px 0 var(--purple-electric); }
+    .cl-soon {
+      align-self: flex-start; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+      color: #fff; background: var(--purple-electric); border-radius: 6px; padding: 2px 6px;
+    }
+    .cl-due { font-size: 13px; font-weight: 600; color: var(--purple); }
+    p.cl-due { margin: 4px 0 0; }
+    .cl-at-row label { font-size: 13px; font-weight: 600; }
+    .cl-opt { font-weight: 400; color: var(--muted); }
     .draft-banner { border-color: var(--rule); background: #fff; }
     .d-toplan {
       font-family: "Space Grotesk", sans-serif;
@@ -3448,6 +3473,8 @@
         duration: s.duration ?? s.duration_min ?? 0,
         unit: s.unit || 'min',
       };
+      // A routine list this step runs ("Out the door" → Leaving the house).
+      if (typeof s.checklist === 'string' && s.checklist) step.checklist = s.checklist;
       if (s.travel && typeof s.travel === 'object') {
         step.travel = {
           mode: travelMode(s.travel.mode).id,
@@ -3570,6 +3597,10 @@
                     aria-pressed="${step.travel ? 'true' : 'false'}"
                     title="${step.travel ? 'Turn off travel lookup' : 'Look up real travel time'}"
                     aria-label="${step.travel ? 'Turn off travel lookup' : 'Look up real travel time'}">${step.travel ? travelMode(step.travel.mode).glyph : '🚗'}</button>
+            <button class="cl-link-btn${step.checklist ? ' on' : ''}" type="button" data-cl-pick
+                    aria-pressed="${step.checklist ? 'true' : 'false'}"
+                    title="${step.checklist ? 'Change the checklist for this step' : 'Run a checklist at this step'}"
+                    aria-label="${step.checklist ? 'Change the checklist for this step' : 'Run a checklist at this step'}">☑</button>
           </div>
           <div class="duration-group">
             <input type="number" class="step-duration" min="0" step="1" inputmode="numeric" aria-label="duration" value="${escapeAttr(String(step.duration ?? ''))}"/>
@@ -3582,12 +3613,50 @@
           <button class="remove" type="button" aria-label="remove step">×</button>
         `;
         if (step.travel) row.appendChild(buildTravelDetail(step, i));
+        const clRow = stepChecklistHTML(step);
+        if (clRow) row.insertAdjacentHTML('beforeend', clRow);
         $stepsEl.appendChild(row);
       });
       $stepsEmpty.hidden = state.steps.length > 0 || viewMode === 'overview';
       compute();
       state.steps.forEach(s => { if (s.travel) patchTravelRow(s.id); });
     }
+
+    // ── Step ↔ checklist. A step can run a routine list: its row shows the
+    // list and how far through it you are; tap to open it. ☑ picks one.
+    let clPickFor = null;   // step id whose list picker is open
+    function stepChecklistHTML(step) {
+      if (clPickFor === step.id) {
+        const chips = checklists.map(c => `<button type="button" class="qa-chip${c.id === step.checklist ? ' on' : ''}" data-cl-choose="${escapeAttr(c.id)}">` +
+          `<span>${escapeAttr(c.glyph)}</span><span>${escapeAttr(c.name)}</span></button>`).join('');
+        return `<div class="step-cl picking"><span class="step-cl-label">Run a checklist at this step:</span>${chips}` +
+          (step.checklist ? '<button type="button" class="btn ghost" data-cl-choose="">No checklist</button>' : '') +
+          '<button type="button" class="btn ghost" data-cl-cancel>Cancel</button></div>';
+      }
+      if (!step.checklist) return '';
+      const c = checklists.find(x => x.id === step.checklist);
+      if (!c) return '';
+      const n = c.items.length, done = clDoneCount(c);
+      const st = clComplete(c) ? 'all clear ✓' : c.run ? `${done}/${n}` : `${n} item${n === 1 ? '' : 's'}`;
+      return `<div class="step-cl"><button type="button" class="step-cl-open" data-cl-open="${escapeAttr(c.id)}">` +
+        `☑ ${escapeAttr(c.glyph)} ${escapeAttr(c.name)} <span class="step-cl-st">· ${escapeAttr(st)}</span> →</button></div>`;
+    }
+    $stepsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cl-pick],[data-cl-choose],[data-cl-cancel],[data-cl-open]');
+      if (!btn) return;
+      const row = btn.closest('.step');
+      const step = row && state.steps.find(s => s.id === row.dataset.id);
+      if (!step) return;
+      if (btn.dataset.clOpen !== undefined) { openChecklist(btn.dataset.clOpen, 'plan'); return; }
+      if (btn.dataset.clPick !== undefined) clPickFor = clPickFor === step.id ? null : step.id;
+      else if (btn.dataset.clCancel !== undefined) clPickFor = null;
+      else {
+        if (btn.dataset.clChoose) step.checklist = btn.dataset.clChoose; else delete step.checklist;
+        clPickFor = null;
+        persistLast();
+      }
+      renderSteps();
+    });
 
     // ── Travel: collapse
     // Which travel panels the user has explicitly opened. Kept out of the DOM
@@ -5762,6 +5831,7 @@
           // Carry the travel leg so a saved routine re-routes on load instead of
           // freezing yesterday's number.
           travel: travelSnapshot(s.travel),
+          checklist: s.checklist || undefined,
         })),
       };
     }
@@ -7566,6 +7636,10 @@
         renderLists();
       } else if (appMode === 'todo') {
         renderTodo();
+      } else if (appMode === 'plan') {
+        // Rebuilds rows too: a step's checklist chip shows progress made in
+        // the Checklists tab. renderSteps ends in compute().
+        renderSteps();
       } else {
         compute();
       }
@@ -7594,7 +7668,7 @@
     function validStamp(s) { return typeof s === 'string' && !Number.isNaN(Date.parse(s)); }
     function makeChecklist(glyph, name, texts) {
       return { id: newId(), name, glyph, items: texts.map(text => ({ id: newId(), text })),
-        run: null, lastCleared: null, timesCleared: 0 };
+        run: null, lastCleared: null, timesCleared: 0, at: null };
     }
     function normalizeChecklist(c) {
       if (!c || typeof c !== 'object') return null;
@@ -7609,7 +7683,9 @@
       }
       return { id: c.id || newId(), name: String(c.name || 'Untitled'), glyph: String(c.glyph || '✅'), items, run,
         lastCleared: validStamp(c.lastCleared) ? c.lastCleared : null,
-        timesCleared: Number.isFinite(c.timesCleared) ? c.timesCleared : 0 };
+        timesCleared: Number.isFinite(c.timesCleared) ? c.timesCleared : 0,
+        // Optional time of day it's for ("8:15" for Leaving the house).
+        at: typeof c.at === 'string' && /^\d{2}:\d{2}$/.test(c.at) ? c.at : null };
     }
     let checklists = [];
     function loadChecklists() {
@@ -7629,7 +7705,7 @@
       try { localStorage.setItem(KEY_CHECKLISTS, JSON.stringify(checklists)); } catch (e) {}
     }
 
-    const clView = { id: null, editing: false, confirmDelete: false };
+    const clView = { id: null, editing: false, confirmDelete: false, from: null };
     const $modeLists = document.getElementById('mode-lists');
     const $tabLists = document.getElementById('tab-lists');
     const $clRoot = document.getElementById('cl-root');
@@ -7659,16 +7735,66 @@
       }
       return { cls: '', text: 'Not run yet' };
     }
+    // When a list is for: its own time today, or the start of a plan step that
+    // runs it (the plan's real date), whichever is sooner and still ahead or
+    // just gone. `via` names the plan.
+    const CL_SOON_BEFORE = 90, CL_SOON_AFTER = 30;   // minutes
+    function clWhen(c, now = new Date()) {
+      const cands = [];
+      if (c.at) cands.push({ t: dateAt(c.at, 0), via: null });
+      for (const key of ['evening', 'morning']) {
+        const plan = plans[key];
+        if (!plan || !plan.steps.some(st => st.checklist === c.id)) continue;
+        const seg = planSegments(plan);
+        plan.steps.forEach((st, i) => {
+          if (st.checklist === c.id) cands.push({ t: seg.startTimes[i], via: (plan.eventName || '').trim() || 'your plan' });
+        });
+      }
+      const live = cands.filter(x => x.t && x.t.getTime() > now.getTime() - CL_SOON_AFTER * 60000)
+        .sort((a, b) => a.t - b.t);
+      return live[0] || null;
+    }
+    // Up next: due within 90 min (or up to 30 min late) and not cleared since.
+    function clSoon(c, w, now = new Date()) {
+      if (!w || w.t.getTime() - now.getTime() > CL_SOON_BEFORE * 60000) return false;
+      const cleared = c.lastCleared ? Date.parse(c.lastCleared) : 0;
+      return cleared < w.t.getTime() - CL_SOON_BEFORE * 60000;
+    }
+    function clWhenText(w) {
+      return w.via ? `In ${w.via} · ${fmtTime(w.t)}` : `⏰ ${fmtTime(w.t)}`;
+    }
     function clIndexHTML() {
-      const cards = checklists.map(c => {
+      const now = new Date();
+      const rows = checklists.map(c => {
+        const w = clWhen(c, now);
+        return { c, w, soon: clSoon(c, w, now) };
+      });
+      // The list you're about to need comes first; the rest keep your order.
+      const ordered = [...rows.filter(r => r.soon).sort((a, b) => a.w.t - b.w.t), ...rows.filter(r => !r.soon)];
+      const cards = ordered.map(({ c, w, soon }) => {
         const st = clStatus(c);
         const n = c.items.length;
-        return `<button type="button" class="cl-card ${st.cls}" data-open="${c.id}">` +
+        return `<button type="button" class="cl-card ${st.cls}${soon ? ' soon' : ''}" data-open="${c.id}">` +
+          (soon ? '<span class="cl-soon">Up next</span>' : '') +
           `<span class="cl-glyph" aria-hidden="true">${escHTML(c.glyph)}</span>` +
           `<span class="cl-name">${escHTML(c.name)}</span>` +
+          (w ? `<span class="cl-due">${escHTML(clWhenText(w))}</span>` : '') +
           `<span class="cl-status">${n} item${n === 1 ? '' : 's'} · ${escHTML(st.text)}</span></button>`;
       }).join('');
       return `<div class="cl-grid">${cards}<button type="button" class="cl-card new" data-new="1">+ New checklist</button></div>`;
+    }
+    // Open a list's run screen from elsewhere; `from` puts a way back on it.
+    function openChecklist(id, from) {
+      if (!checklists.some(c => c.id === id)) return;
+      clView.id = id; clView.editing = false; clView.confirmDelete = false;
+      clView.from = from || null;
+      setAppMode('lists');
+      window.scrollTo(0, 0);
+    }
+    function clBackHTML() {
+      return clView.from === 'plan'
+        ? '<button type="button" class="cl-back" data-back-plan="1">← Back to plan</button>'
+        : '<button type="button" class="cl-back" data-back="1">← All checklists</button>';
     }
     function clRunHTML(c) {
       const n = c.items.length;
@@ -7682,9 +7808,11 @@
         (on ? `<span class="cl-when">${fmtTime(new Date(checked[i.id]))}</span>` : '') + `</button></li>`;
       const clear = clComplete(c) && c.run.clearedAt
         ? `<div class="cl-clear" role="status"><b>All clear ✓</b>Cleared at ${fmtTime(new Date(c.run.clearedAt))}</div>` : '';
-      return `<button type="button" class="cl-back" data-back="1">← All checklists</button>` +
+      const w = clWhen(c);
+      return clBackHTML() +
         `<section class="hero"><div class="cl-head"><span class="cl-glyph" aria-hidden="true">${escHTML(c.glyph)}</span>` +
         `<h3 class="cl-title">${escHTML(c.name)}</h3></div>` +
+        (w ? `<p class="cl-due">${escHTML(clWhenText(w))}</p>` : '') +
         `<div class="cl-progress"><div class="cl-count" aria-live="polite">${n ? `${done} of ${n} done` : 'No items yet'}</div>` +
         `<div class="cl-bar"><span style="width:${n ? Math.round(done / n * 100) : 0}%"></span></div></div>${clear}</section>` +
         (n ? `<ul class="cl-items">${open.map(i => item(i, false)).join('')}${ticked.map(i => item(i, true)).join('')}</ul>`
@@ -7703,6 +7831,9 @@
         `<section class="panel"><div class="cl-edit-row">` +
         `<input type="text" class="cl-glyph-in" value="${escHTML(c.glyph)}" data-glyph="1" aria-label="Emoji" maxlength="8" />` +
         `<input type="text" value="${escHTML(c.name)}" data-name="1" aria-label="Checklist name" maxlength="60" /></div>` +
+        `<div class="cl-edit-row cl-at-row"><label for="cl-at">Time <span class="cl-opt">(optional, every day)</span></label>` +
+        `<input type="time" id="cl-at" value="${c.at || ''}" data-at="1" />` +
+        (c.at ? '<button type="button" class="btn ghost" data-clear-at="1">No time</button>' : '') + `</div>` +
         `<ul class="cl-edit-items">${rows}</ul>` +
         `<form class="cl-edit-row" data-add-form="1"><input type="text" placeholder="Add an item…" data-add="1" aria-label="New item" maxlength="120" />` +
         `<button class="btn" type="submit">Add</button></form></section>` +
@@ -7749,7 +7880,7 @@
       const d = t.dataset;
       const c = checklists.find(x => x.id === clView.id);
       if (d.open) {
-        clView.id = d.open; clView.editing = false; clView.confirmDelete = false;
+        clView.id = d.open; clView.editing = false; clView.confirmDelete = false; clView.from = null;
         renderLists(); window.scrollTo(0, 0);
         return;
       }
@@ -7764,10 +7895,16 @@
       }
       if (d.back) {
         if (clView.editing) clFinishEdit(c);
-        clView.id = null; clView.editing = false;
+        clView.id = null; clView.editing = false; clView.from = null;
         renderLists();
         return;
       }
+      if (d.backPlan) {
+        clView.id = null; clView.editing = false; clView.from = null;
+        setAppMode('plan');
+        return;
+      }
+      if (d.clearAt && c) { c.at = null; persistChecklists(); renderLists(); return; }
       if (!c) return;
       if (d.tick) {
         const refocus = document.activeElement === t;
@@ -7800,6 +7937,8 @@
         if (!clView.confirmDelete) { clView.confirmDelete = true; renderLists(); return; }
         checklists = checklists.filter(x => x !== c);
         persistChecklists();
+        for (const plan of [plans.evening, plans.morning]) for (const st of plan.steps) if (st.checklist === c.id) delete st.checklist;
+        persistLast();
         clView.id = null; clView.editing = false; clView.confirmDelete = false;
         renderLists();
       }
@@ -7811,6 +7950,7 @@
       const el = e.target;
       if (el.dataset.name !== undefined) c.name = el.value;
       else if (el.dataset.glyph !== undefined) c.glyph = el.value;
+      else if (el.dataset.at !== undefined) c.at = /^\d{2}:\d{2}$/.test(el.value) ? el.value : null;
       else if (el.dataset.itemText) {
         const i = c.items.find(x => x.id === el.dataset.itemText);
         if (i) i.text = el.value;
@@ -8086,7 +8226,10 @@
     $tabTodo.addEventListener('click', () => setAppMode('todo'));
 
     function toolsTick() {
-      if (appMode === 'lists') { if (clExpireAll() && !clView.editing) renderLists(); }
+      if (appMode === 'lists') {
+        // Re-render on a stale run, or on the index where "Up next" moves with the clock.
+        if ((clExpireAll() || !clView.id) && !clView.editing) renderLists();
+      }
       else if (appMode === 'todo') { if (tdView.day !== todayISO()) renderTodo(); }
     }
 

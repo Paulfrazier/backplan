@@ -5,6 +5,32 @@ Roadmap for features beyond the MVP. Backplan is a single-file static app
 no-backend / client-only solutions where possible.
 
 ## Done
+- [x] **Checklists ↔ plans, and a time for a list** — web + iOS. Paul (Dec 7):
+  "lets also explore linking routine lists to plans and setting an optional
+  time for lists."
+  - **A step can run a checklist.** ☑ on a step row (web: inline chip picker;
+    iOS: menu) links a list (`step.checklist` = list id, optional, carried
+    through templates). The row then shows "☑ 🚪 Leaving the house · 3/8 →";
+    tap opens that list's run screen, whose back button becomes "← Back to
+    plan". Progress shows on the chip on return. Deleting a list unlinks its
+    steps (web; iOS just hides a chip whose list is gone).
+  - **A list can have a time** (`checklist.at`, "HH:mm", every day). Set in the
+    list editor. Shown on the card ("⏰ 8:15 AM").
+  - **When a list is for** = the soonest of its own time today and the start of
+    any plan step (either night-pair half) that runs it, if still ahead or up to
+    30 min gone. Cards say "In School run · 7:50 AM" for the step case.
+  - **Up next.** A list due within 90 min (or ≤30 min late) and not cleared
+    since moves to the top with an "Up next" badge; the rest keep your order.
+    Constants mirrored web `CL_SOON_*` ↔ iOS `ChecklistWhen`.
+  - **iOS daily reminder** for a list with a time (`UNCalendarNotificationTrigger`,
+    repeats, id prefix `backplan.checklist.` so arming/stopping a countdown
+    never removes them). Rescheduled only when a list's time/name/size changes.
+    The web has no push.
+  - Verified: web headless (link, chip, open, tick, back, progress, time,
+    ordering); iOS `-BPSelfCheck` 5a2 (6 checks, 161/161 pass).
+  - Next: the Now / countdown hero shows the current step's checklist (needs
+    the id carried through segments and armed snapshots); step-start
+    notification names the list; a list with a time appears on the Day.
 - [x] **Seamless Day ↔ Plan** — web + iOS. Paul (Dec 7): "need it more seamless
   to go between day view and plan view, and be able to start a plan in day view,
   can pull you into plan view." A Day block and its plan are now one thing at

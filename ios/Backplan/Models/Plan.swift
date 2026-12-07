@@ -119,6 +119,10 @@ struct Step: Codable, Identifiable, Hashable {
     var unit: DurationUnit = .min
     /// Present only on travel steps. Optional so pre-travel payloads decode.
     var travel: Travel?
+    /// A routine list this step runs ("Out the door" → Leaving the house):
+    /// a `Checklist.id`. Optional so older payloads decode. KEEP IN SYNC with
+    /// the web `step.checklist`.
+    var checklist: String?
 
     /// Normalized duration in whole minutes, matching the web `stepMinutes`:
     /// clamps negatives/NaN to 0, rounds, converts hours → minutes. Unlike the

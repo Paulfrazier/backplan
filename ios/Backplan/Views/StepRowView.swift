@@ -2,6 +2,10 @@ import SwiftUI
 
 struct StepRowView: View {
     @Environment(PlanStore.self) private var store
+    @Environment(ChecklistStore.self) private var checklists
+    /// The chip jumps to the Checklists tab, whichever skin is showing.
+    @AppStorage("backplan.mode") private var mode = "plan"
+    @AppStorage("backplan.simpleTab") private var simpleTab = "plan"
     @Binding var step: Step
     let startTime: Date?
     let overflow: Bool
@@ -39,6 +43,7 @@ struct StepRowView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(step.travel != nil ? "Turn off travel lookup" : "Look up real travel time")
                 }
+                checklistMenu
             }
 
             HStack(spacing: 10) {
@@ -94,7 +99,62 @@ struct StepRowView: View {
             if step.travel != nil {
                 TravelDetailView(stepID: step.id)
             }
+            if let id = step.checklist, let list = checklists.list(id) {
+                checklistChip(list)
+            }
         }
         .padding(.vertical, 6)
+    }
+
+    // MARK: Checklist — a step can run a routine list. KEEP IN SYNC with the
+    // web stepChecklistHTML.
+
+    private var checklistMenu: some View {
+        let on = step.checklist.flatMap { checklists.list($0) } != nil
+        return Menu {
+            Section("Run a checklist at this step") {
+                ForEach(checklists.lists) { l in
+                    Button { step.checklist = l.id } label: {
+                        if l.id == step.checklist { Label("\(l.glyph) \(l.name)", systemImage: "checkmark") }
+                        else { Text("\(l.glyph) \(l.name)") }
+                    }
+                }
+            }
+            if on {
+                Button("No checklist", role: .destructive) { step.checklist = nil }
+            }
+        } label: {
+            Image(systemName: on ? "checklist.checked" : "checklist")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(on ? .bpPurpleElectric : .bpMuted)
+                .frame(width: 30, height: 30)
+                .background(RoundedRectangle(cornerRadius: 9).fill(on ? Color(hex: 0xF3EEFC) : Color.bpCard))
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(on ? Color.bpPurpleElectric : Color.bpRule, lineWidth: 1.5))
+        }
+        .accessibilityLabel(on ? "Change the checklist for this step" : "Run a checklist at this step")
+    }
+
+    private func checklistChip(_ list: Checklist) -> some View {
+        let n = list.items.count
+        let status = list.isComplete ? "all clear ✓" : list.run != nil ? "\(list.checkedCount)/\(n)" : "\(n) item\(n == 1 ? "" : "s")"
+        return Button {
+            checklists.open(list.id, fromPlan: true)
+            mode = "lists"
+            simpleTab = "lists"
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "checklist")
+                Text("\(list.glyph) \(list.name)").fontWeight(.bold)
+                Text("· \(status)").foregroundStyle(.bpMuted)
+                Image(systemName: "chevron.right").font(.caption2.weight(.bold))
+            }
+            .font(.footnote)
+            .foregroundStyle(.bpPurple)
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color(hex: 0xF3EEFC)))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.bpPurpleElectric, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the checklist")
     }
 }

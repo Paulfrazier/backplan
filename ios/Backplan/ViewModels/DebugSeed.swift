@@ -437,6 +437,34 @@ extension DebugSeed {
         store.restoreDraft()
         check("bring it back restores the unsaved plan unlinked",
               store.plan.steps.first?.name == "Unsaved" && store.linkedTemplateID == nil && store.draft == nil)
+
+        // 5a2. Step ↔ checklist, and a list's time. Mirrors the web clWhen/clSoon.
+        do {
+            let now = Date()
+            func hhmm(_ d: Date) -> String { DayPlanner.hhmm(d) }
+            var list = Checklist(name: "Leaving the house", glyph: "🚪", items: [ChecklistItem(text: "Keys")])
+            var linked = Step(name: "Out the door", duration: 5)
+            linked.checklist = list.id
+            let round = try? JSONDecoder().decode(Step.self, from: JSONEncoder().encode(linked))
+            check("a step's checklist survives a round trip", round?.checklist == list.id)
+            check("an older step without one still decodes",
+                  (try? JSONDecoder().decode(Step.self, from: Data(#"{"id":"\#(UUID().uuidString)","name":"x","duration":5,"unit":"min"}"#.utf8)))?.checklist == nil)
+            list.at = hhmm(now.addingTimeInterval(40 * 60))
+            let w = ChecklistWhen.make(list, plans: store, now: now)
+            check("a list's own time is when it's for", w?.via == nil && w.map { abs($0.date.timeIntervalSince(now) - 40 * 60) < 61 } == true)
+            check("due in 40 min is Up next", w?.isSoon(for: list, now: now) == true)
+            list.lastCleared = now
+            check("cleared since: not Up next", w?.isSoon(for: list, now: now) == false)
+            list.lastCleared = nil
+            list.at = nil
+            store.unlink()
+            let target = now.addingTimeInterval(45 * 60)
+            store.plan = Plan(eventName: "School run", target: hhmm(target), day: .today,
+                              steps: [Step(name: "Shoes", duration: 5), linked])
+            let ws = ChecklistWhen.make(list, plans: store, now: now)
+            check("a plan step that runs it says where and when",
+                  ws?.via == "School run" && ws?.text.hasPrefix("In School run · ") == true, ws?.text ?? "nil")
+        }
         defaults.removePersistentDomain(forName: suite)
 
         // 5b. Sleep Left widget == the tracker card. Same inputs, same figure,

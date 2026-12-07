@@ -10,6 +10,9 @@ struct Checklist: Codable, Identifiable, Equatable {
     var run: ChecklistRun?
     var lastCleared: Date?
     var timesCleared: Int = 0
+    /// Optional time of day it's for, "HH:mm" (Leaving the house at 8:15).
+    /// Shows on the card, floats it to Up next, and fires a daily reminder.
+    var at: String?
 
     /// A run left alone this long is a new occasion.
     static let staleAfter: TimeInterval = 3 * 3600

@@ -3,6 +3,7 @@ import SwiftUI
 /// Reusable routines you clear each time. List of cards -> run screen.
 struct ChecklistsView: View {
     @Environment(ChecklistStore.self) private var store
+    @Environment(PlanStore.self) private var plans
     @Environment(\.scenePhase) private var scenePhase
     @State private var path: [String] = []
     /// Id to open straight into edit mode (a freshly made checklist).
@@ -16,8 +17,15 @@ struct ChecklistsView: View {
                         .font(.subheadline)
                         .foregroundStyle(.bpMuted)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    ForEach(store.lists) { list in
-                        NavigationLink(value: list.id) { card(list) }
+                    // The list you're about to need comes first; the rest keep your order.
+                    let now = Date()
+                    let rows = store.lists.map { l -> (list: Checklist, when: ChecklistWhen?, soon: Bool) in
+                        let w = ChecklistWhen.make(l, plans: plans, now: now)
+                        return (l, w, w?.isSoon(for: l, now: now) ?? false)
+                    }
+                    let ordered = rows.filter(\.soon).sorted { $0.when!.date < $1.when!.date } + rows.filter { !$0.soon }
+                    ForEach(ordered, id: \.list.id) { row in
+                        NavigationLink(value: row.list.id) { card(row.list, when: row.when, soon: row.soon) }
                             .buttonStyle(.plain)
                     }
                     Button {
@@ -51,18 +59,35 @@ struct ChecklistsView: View {
             }
         }
         .tint(.bpPurpleElectric)
+        // A Plan step's checklist chip: open that list's run screen.
+        .onChange(of: store.openRequest, initial: true) { _, id in
+            guard let id else { return }
+            store.openRequest = nil
+            path = [id]
+        }
+        .onChange(of: path) { _, p in if p.isEmpty { store.fromPlan = false } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.resetStale() }
         }
         .onAppear { store.resetStale() }
     }
 
-    private func card(_ list: Checklist) -> some View {
+    private func card(_ list: Checklist, when: ChecklistWhen?, soon: Bool) -> some View {
         let complete = list.isComplete
         return HStack(spacing: 14) {
             Text(list.glyph).font(.system(size: 34))
             VStack(alignment: .leading, spacing: 3) {
+                if soon {
+                    Text("UP NEXT")
+                        .font(.caption2.weight(.bold)).tracking(0.6)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(Color.bpPurpleElectric))
+                }
                 Text(list.name).font(.display(19)).foregroundStyle(.bpInk)
+                if let when {
+                    Text(when.text).font(.footnote.weight(.semibold)).foregroundStyle(.bpPurple)
+                }
                 Text("\(list.items.count) item\(list.items.count == 1 ? "" : "s")")
                     .font(.footnote).foregroundStyle(.bpMuted)
                 Text(list.statusLine())
@@ -72,8 +97,46 @@ struct ChecklistsView: View {
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").foregroundStyle(.bpMuted)
         }
-        .neoCard(fill: complete ? .bpLimeTint : .bpCard, padding: 16)
+        .neoCard(fill: complete ? .bpLimeTint : .bpCard, border: soon ? .bpPurpleElectric : .bpInk, padding: 16)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// When a list is for: its own time today, or the start of a plan step that
+/// runs it, whichever is soonest and still ahead (or up to 30 min gone). KEEP
+/// IN SYNC with the web clWhen / clSoon, constants too.
+struct ChecklistWhen {
+    let date: Date
+    /// The plan's name when it comes from a step.
+    let via: String?
+
+    static let soonBefore: TimeInterval = 90 * 60
+    static let soonAfter: TimeInterval = 30 * 60
+
+    var text: String {
+        via.map { "In \($0) · \(Fmt.time(date))" } ?? "⏰ \(Fmt.time(date))"
+    }
+
+    @MainActor
+    static func make(_ list: Checklist, plans: PlanStore, now: Date = Date()) -> ChecklistWhen? {
+        var cands: [ChecklistWhen] = []
+        if let at = list.at { cands.append(ChecklistWhen(date: Plan.at(at, on: now), via: nil)) }
+        for key in [PlanKey.evening, .morning] {
+            let plan = plans.pair[key]
+            guard plan.steps.contains(where: { $0.checklist == list.id }) else { continue }
+            let starts = plans.result(for: key, now: now).startTimes
+            let name = plan.eventName.trimmingCharacters(in: .whitespaces)
+            for (i, st) in plan.steps.enumerated() where st.checklist == list.id && starts.indices.contains(i) {
+                cands.append(ChecklistWhen(date: starts[i], via: name.isEmpty ? "your plan" : name))
+            }
+        }
+        return cands.filter { $0.date > now.addingTimeInterval(-soonAfter) }.min { $0.date < $1.date }
+    }
+
+    /// Up next: due within 90 min (or up to 30 min late) and not cleared since.
+    func isSoon(for list: Checklist, now: Date = Date()) -> Bool {
+        guard date.timeIntervalSince(now) <= Self.soonBefore else { return false }
+        return (list.lastCleared ?? .distantPast) < date.addingTimeInterval(-Self.soonBefore)
     }
 }
 
@@ -81,6 +144,9 @@ struct ChecklistsView: View {
 struct ChecklistRunView: View {
     let id: String
     @Environment(ChecklistStore.self) private var store
+    @Environment(PlanStore.self) private var plans
+    @AppStorage("backplan.mode") private var mode = "plan"
+    @AppStorage("backplan.simpleTab") private var simpleTab = "plan"
     @Environment(\.dismiss) private var dismiss
     @State private var editing: Bool
     @State private var newItem = ""
@@ -122,7 +188,22 @@ struct ChecklistRunView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(.bpPaper)
         .navigationBarTitleDisplayMode(.inline)
+        // Opened from a Plan step: the way back is to the plan, not the index.
+        .navigationBarBackButtonHidden(store.fromPlan)
         .toolbar {
+            if store.fromPlan {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        store.fromPlan = false
+                        mode = "plan"
+                        simpleTab = "plan"
+                        dismiss()
+                    } label: {
+                        Label("Back to plan", systemImage: "chevron.left").labelStyle(.titleAndIcon)
+                    }
+                    .font(.body.weight(.semibold))
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button(editing ? "Done" : "Edit") {
                     withAnimation { editing.toggle() }
@@ -146,6 +227,9 @@ struct ChecklistRunView: View {
             HStack(spacing: 12) {
                 Text(list.glyph).font(.system(size: 44))
                 Text(list.name).font(.display(30)).foregroundStyle(.bpInk)
+            }
+            if !editing, let when = ChecklistWhen.make(list, plans: plans) {
+                Text(when.text).font(.subheadline.weight(.semibold)).foregroundStyle(.bpPurple)
             }
             if !editing {
                 ProgressView(value: Double(list.checkedCount), total: Double(max(1, list.items.count)))
@@ -248,6 +332,25 @@ struct ChecklistRunView: View {
                     .padding(.horizontal, 12)
                     .frame(height: 52)
                     .background(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.bpRule, lineWidth: 1.5))
+            }
+            Text("TIME").font(.caption.weight(.bold)).foregroundStyle(.bpMuted).padding(.top, 6)
+            Toggle(isOn: Binding(
+                get: { list.at != nil },
+                set: { store.setTime(id, $0 ? (list.at ?? "08:00") : nil) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Every day at a time").font(.body.weight(.semibold))
+                    Text("Floats it to Up next and reminds you.").font(.caption).foregroundStyle(.bpMuted)
+                }
+            }
+            .tint(.bpPurpleElectric)
+            if let at = list.at {
+                DatePicker("Time", selection: Binding(
+                    get: { Plan.at(at, on: Date()) },
+                    set: { d in
+                        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+                        store.setTime(id, String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0))
+                    }), displayedComponents: .hourAndMinute)
+                    .font(.body.weight(.semibold))
             }
             Text("ITEMS").font(.caption.weight(.bold)).foregroundStyle(.bpMuted).padding(.top, 6)
             ForEach(Array(list.items.enumerated()), id: \.element.id) { idx, item in
