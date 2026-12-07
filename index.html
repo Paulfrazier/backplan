@@ -1633,7 +1633,6 @@
     body[data-skin="simple"] #places-h2,
     body[data-skin="simple"] .places-section,
     body[data-skin="simple"] #your-templates,
-    body[data-skin="simple"] #event-field,
     /* A step that already travels keeps its toggle, so it can be switched off. */
     body[data-skin="simple"] .step .travel-toggle:not(.on) { display: none !important; }
     /* Question first, answer second: the time you need to be ready leads. */
@@ -1647,6 +1646,8 @@
     body[data-skin="simple"] .templates-section { order: 7; }
     body[data-skin="simple"] #target-card .target-row { align-items: flex-end; }
     body[data-skin="simple"] #target-time { font-size: 22px; font-weight: 700; }
+    /* The name shows in the hero and comes in with a routine, so it stays editable. */
+    body[data-skin="simple"] #event-field { flex: 1 1 100% !important; }
 
     /* ── Now ──
        The timer is the app: one sentence, one clock, one honest "am I OK?". */

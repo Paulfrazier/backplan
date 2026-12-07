@@ -79,6 +79,16 @@ struct SimplePlanView: View {
 
     private func targetSection(store: Bindable<PlanStore>) -> some View {
         Section {
+            VStack(alignment: .leading, spacing: 14) {
+            // The name shows in the hero (and comes in with a routine), so it
+            // has to be editable here too, not only in Classic.
+            VStack(alignment: .leading, spacing: 6) {
+                fieldLabel("What for?")
+                TextField("Soccer pickup, dentist… (optional)", text: store.plan.eventName)
+                    .submitLabel(.done)
+                    .padding(.horizontal, 12).frame(height: 44)
+                    .background(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.bpRule, lineWidth: 1.5))
+            }
             HStack(alignment: .bottom, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     fieldLabel("Be ready by")
@@ -94,6 +104,7 @@ struct SimplePlanView: View {
                     }
                     .pickerStyle(.segmented)
                 }
+            }
             }
             .neoCard()
             .plainRow()
