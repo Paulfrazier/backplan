@@ -6,6 +6,7 @@ struct TodoView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var draft = ""
     @State private var expanded: String?
+    @State private var titleDraft = ""
     @State private var showDone = false
     @State private var showSnoozed = false
     @State private var nextUp: String?
@@ -104,8 +105,14 @@ struct TodoView: View {
     private func hero(_ t: Todo, _ s: TodoRanker.Scored) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("DO THIS NEXT").font(.caption.weight(.bold)).foregroundStyle(.bpPurpleElectric)
-            Text(t.title).font(.display(28)).foregroundStyle(.bpInk)
-                .fixedSize(horizontal: false, vertical: true)
+            // Tapping the title opens the editor, like a row does.
+            Button { toggleEditor(t) } label: {
+                Text(t.title).font(.display(28)).foregroundStyle(.bpInk)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Edit this to-do")
             if let r = s.reason { chip(r, tone: tone(for: t, s)) }
             HStack(spacing: 10) {
                 Button { finish(t) } label: {
@@ -120,9 +127,20 @@ struct TodoView: View {
                 }
             }
             .padding(.trailing, 2)
+            Button { toggleEditor(t) } label: {
+                Label(expanded == t.id ? "Close" : "Edit", systemImage: expanded == t.id ? "chevron.up" : "pencil")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.bpPurpleElectric)
+                    .frame(minHeight: 44)
+            }
+            if expanded == t.id { editor(t) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .neoCard(fill: .bpCard, border: .bpPurpleElectric, padding: 18)
+    }
+
+    private func toggleEditor(_ t: Todo) {
+        withAnimation(.snappy) { expanded = expanded == t.id ? nil : t.id }
     }
 
     private func finish(_ t: Todo) {
@@ -207,9 +225,14 @@ struct TodoView: View {
 
     private func editor(_ t: Todo) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField("Title", text: Binding(
-                get: { t.title },
-                set: { v in if !v.trimmingCharacters(in: .whitespaces).isEmpty { store.update(t.id) { $0.title = v } } }))
+            // Its own draft, so the field can be cleared and retyped; the
+            // stored title only takes non-empty text.
+            TextField("Title", text: $titleDraft).id(t.id)
+                .onAppear { titleDraft = t.title }
+                .onChange(of: titleDraft) { _, v in
+                    if !v.trimmingCharacters(in: .whitespaces).isEmpty, v != t.title { store.update(t.id) { $0.title = v } }
+                }
+                .submitLabel(.done)
                 .padding(.horizontal, 12).frame(height: 48)
                 .background(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.bpRule, lineWidth: 1.5))
             Picker("Importance", selection: Binding(get: { t.importance }, set: { v in store.update(t.id) { $0.importance = v } })) {
