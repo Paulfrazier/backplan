@@ -1606,6 +1606,43 @@
     /* Three tabs at 390px: the sub-labels would wrap to two lines. */
     body[data-skin="now"] .mode-tabs .tab-sub { display: none; }
 
+    /* ── Simple ──
+       The default skin: one plan, one screen. Ask the time, take the steps,
+       give the answer, start the countdown. Everything else (Day, Now, the
+       night pair, sleep tracking, travel, places, saved templates, Overview)
+       is one "More options" tap away, never deleted. The same DOM as
+       Classic, re-ordered and trimmed with CSS, so the two can't drift. */
+    .only-simple { display: none; }
+    body[data-skin="simple"] .only-simple { display: inline; }
+    body[data-skin="simple"] .not-simple { display: none !important; }
+    body[data-skin="simple"] .mode-tabs,
+    body[data-skin="simple"] #plan-tabs,
+    body[data-skin="simple"] #bridge,
+    body[data-skin="simple"] #track,
+    body[data-skin="simple"] #link-banner,
+    body[data-skin="simple"] #night-divider,
+    body[data-skin="simple"] #night-row,
+    body[data-skin="simple"] .view-toggle,
+    body[data-skin="simple"] #add-travel,
+    body[data-skin="simple"] #send-to-day,
+    body[data-skin="simple"] #places-h2,
+    body[data-skin="simple"] .places-section,
+    body[data-skin="simple"] #your-templates,
+    body[data-skin="simple"] #event-field,
+    /* A step that already travels keeps its toggle, so it can be switched off. */
+    body[data-skin="simple"] .step .travel-toggle:not(.on) { display: none !important; }
+    /* Question first, answer second: the time you need to be ready leads. */
+    body[data-skin="simple"] #mode-plan:not([hidden]) { display: flex; flex-direction: column; }
+    body[data-skin="simple"] #target-card { order: 1; }
+    body[data-skin="simple"] #hero { order: 2; }
+    body[data-skin="simple"] #steps-h2 { order: 3; margin-top: var(--s3); }
+    body[data-skin="simple"] #steps-panel { order: 4; }
+    body[data-skin="simple"] #arm { order: 5; margin-top: var(--s4); }
+    body[data-skin="simple"] #templates-h2 { order: 6; }
+    body[data-skin="simple"] .templates-section { order: 7; }
+    body[data-skin="simple"] #target-card .target-row { align-items: flex-end; }
+    body[data-skin="simple"] #target-time { font-size: 22px; font-weight: 700; }
+
     /* ── Now ──
        The timer is the app: one sentence, one clock, one honest "am I OK?". */
     #mode-now[hidden] { display: none; }
@@ -2192,6 +2229,7 @@
 <body>
   <div class="wrap">
     <a class="skin-link" id="skin-link" href="?skin=now">Try the Now layout</a>
+    <a class="skin-link" id="simple-link" href="?skin=simple">Simple mode</a>
     <h1>Backplan</h1>
     <p class="thesis" id="thesis">Work backwards from when you need to be there. Add the steps, see when to start.</p>
 
@@ -2388,12 +2426,12 @@
     </div>
     <div class="card" id="target-card">
       <div class="target-row">
-        <div class="field" style="flex:1 1 200px; min-width:0;">
+        <div class="field" id="event-field" style="flex:1 1 200px; min-width:0;">
           <label for="event-name">What's it for? <span style="text-transform:none; letter-spacing:0; font-weight:400; color:var(--muted);">(optional)</span></label>
           <input type="text" id="event-name" placeholder="Bike ride, daycare pickup…" autocomplete="off" />
         </div>
         <div class="field">
-          <label for="target-time" id="target-field-label">Target time</label>
+          <label for="target-time" id="target-field-label">Be ready by</label>
           <input type="time" id="target-time" />
         </div>
         <div class="field">
@@ -2404,8 +2442,8 @@
           </div>
         </div>
       </div>
-      <hr class="panel-divider" />
-      <div class="target-row">
+      <hr class="panel-divider" id="night-divider" />
+      <div class="target-row" id="night-row">
         <label class="night-toggle" for="link-enabled">
           <input type="checkbox" id="link-enabled" />
           <span>Chain tomorrow morning</span>
@@ -2427,11 +2465,11 @@
       </div>
     </div>
 
-    <h2><span id="steps-title">Steps</span><span class="view-toggle" role="group" aria-label="Steps view">
+    <h2 id="steps-h2"><span id="steps-title">Steps</span><span class="view-toggle" role="group" aria-label="Steps view">
         <button type="button" id="view-edit" aria-pressed="true">Edit</button>
         <button type="button" id="view-overview" aria-pressed="false">Overview</button>
       </span></h2>
-    <section class="panel">
+    <section class="panel" id="steps-panel">
       <div class="overview" id="overview" hidden></div>
       <div class="steps" id="steps"></div>
       <p class="chips-empty" id="steps-empty" hidden>No steps yet. Add one below, or tap a quick-add chip.</p>
@@ -2448,7 +2486,7 @@
       </div>
     </section>
 
-    <h2>Places</h2>
+    <h2 id="places-h2">Places</h2>
     <section class="panel places-section">
       <p class="sub-label">Save the spots you travel between. Mark one as home and travel steps start there by default.</p>
       <div class="place-field" id="place-add-field">
@@ -2462,11 +2500,12 @@
       <p class="chips-empty" id="places-empty">No saved places yet. Add home first — it becomes the default starting point.</p>
     </section>
 
-    <h2>Templates</h2>
+    <h2 id="templates-h2"><span class="not-simple">Templates</span><span class="only-simple">Or start from a routine</span></h2>
     <section class="panel templates-section">
       <p class="sub-label">Starters — tap to load a ready-made routine</p>
       <div class="chips" id="starter-chips"></div>
 
+      <div id="your-templates">
       <hr class="panel-divider" />
 
       <p class="sub-label">Your templates</p>
@@ -2475,6 +2514,7 @@
       </div>
       <div class="chips" id="chips"></div>
       <p class="chips-empty" id="chips-empty">No saved templates yet. Save the current plan and it'll show up here.</p>
+      </div>
     </section>
     </div>
 
@@ -4855,7 +4895,7 @@
       // at lights-out and the morning plan ends at the fixed obligation. Say so,
       // rather than making the user infer the model from the bridge.
       if (!link.enabled) {
-        setText($targetFieldLabel, 'Target time');
+        setText($targetFieldLabel, 'Be ready by');
         setText($targetLabel, 'Be ready by');
       } else if (activePlanKey === 'evening') {
         setText($targetFieldLabel, 'Lights out at');
@@ -5912,6 +5952,7 @@
       plan: 'Work backwards from when you need to be there. Add the steps, see when to start.',
       day: 'Pin the times that can’t move, drop in everything else, see when to leave.',
       now: 'The next thing you have to do, and when.',
+      simple: 'When do you need to be ready? Add what you have to do first, and see when to start.',
     };
 
     let appMode = 'plan';
@@ -6757,11 +6798,16 @@
     //   own timer, its own alerts or its own copy of the chain once armed.
     // ═══════════════════════════════════════════════════════════════════════
     const KEY_SKIN = 'backplan:skin';
-    let skin = 'classic';
+    // Set once Simple has been made the default for this browser, so someone
+    // who later picks Classic or Now stays there.
+    const KEY_SIMPLE_INTRO = 'backplan:simpleIntro';
+    const SKINS = ['simple', 'classic', 'now'];
+    let skin = 'simple';
 
     const $modeNow = document.getElementById('mode-now');
     const $tabNow = document.getElementById('tab-now');
     const $skinLink = document.getElementById('skin-link');
+    const $simpleLink = document.getElementById('simple-link');
     const $nowCard = document.getElementById('now-card');
     const $nowKicker = document.getElementById('now-kicker');
     const $nowHeadline = document.getElementById('now-headline');
@@ -7082,14 +7128,33 @@
     function applySkin() {
       document.body.dataset.skin = skin;
       $tabNow.hidden = skin !== 'now';
-      $skinLink.textContent = skin === 'now' ? 'Classic layout' : 'Try the Now layout';
-      $skinLink.setAttribute('href', '?skin=' + (skin === 'now' ? 'classic' : 'now'));
+      // Simple: one way out, to everything. Classic / Now: the way back, plus
+      // the existing Classic <-> Now switch.
+      const next = skin === 'simple' ? 'classic' : skin === 'now' ? 'classic' : 'now';
+      $skinLink.textContent = skin === 'simple' ? 'More options' : skin === 'now' ? 'Classic layout' : 'Try the Now layout';
+      $skinLink.setAttribute('href', '?skin=' + next);
+      $skinLink.dataset.next = next;
+      $simpleLink.hidden = skin === 'simple';
+    }
+    // Simple is one plan with one target. Anything that would make the
+    // screen answer a different question (the night pair's Tonight / Tomorrow
+    // AM tabs, track-to-sleep, the read-only Overview) is switched off. Off,
+    // not erased: the morning plan and sleep settings are kept, and More
+    // options turns them back on.
+    function enterSimple() {
+      if (track.on) setTrackMode(false);
+      if (link.enabled) {
+        $linkEnabled.checked = false;
+        $linkEnabled.dispatchEvent(new Event('change'));
+      }
+      if (viewMode !== 'edit') setViewMode('edit');
     }
     function savedClassicMode() {
       try { return localStorage.getItem(KEY_MODE) || 'plan'; } catch (e) { return 'plan'; }
     }
     function setSkin(next) {
-      skin = next === 'now' ? 'now' : 'classic';
+      skin = SKINS.includes(next) ? next : 'classic';
+      if (skin === 'simple') enterSimple();
       try { localStorage.setItem(KEY_SKIN, skin); } catch (e) {}
       applySkin();
       // Keep a ?skin= already in the URL honest, so a reload lands where you are.
@@ -7099,22 +7164,28 @@
       } catch (e) {}
       // Entering Now opens on Now; leaving it returns to the tab Classic last had.
       setAppMode(skin === 'now' ? 'now' : savedClassicMode());
+      window.scrollTo(0, 0);
     }
     $skinLink.addEventListener('click', (e) => {
       e.preventDefault();
-      setSkin(skin === 'now' ? 'classic' : 'now');
+      setSkin($skinLink.dataset.next);
+    });
+    $simpleLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      setSkin('simple');
     });
     $tabNow.addEventListener('click', () => setAppMode('now'));
 
     function setAppMode(mode) {
-      appMode = mode === 'day' ? 'day' : (mode === 'now' && skin === 'now') ? 'now' : 'plan';
+      appMode = skin === 'simple' ? 'plan'
+        : mode === 'day' ? 'day' : (mode === 'now' && skin === 'now') ? 'now' : 'plan';
       $modePlan.hidden = appMode !== 'plan';
       $modeDay.hidden = appMode !== 'day';
       $modeNow.hidden = appMode !== 'now';
       $tabNow.setAttribute('aria-selected', String(appMode === 'now'));
       $tabPlan.setAttribute('aria-selected', String(appMode === 'plan'));
       $tabDay.setAttribute('aria-selected', String(appMode === 'day'));
-      $thesis.textContent = THESIS[appMode];
+      $thesis.textContent = skin === 'simple' ? THESIS.simple : THESIS[appMode];
       // Now is a skin's home, not a Classic tab — don't hand it to Classic.
       if (appMode !== 'now') { try { localStorage.setItem(KEY_MODE, appMode); } catch {} }
       // The arm strip follows the tab, so the Day can start (and show) the
@@ -7230,16 +7301,20 @@
       syncDayDateButtons();
       let savedMode = 'plan';
       try { savedMode = localStorage.getItem(KEY_MODE) || 'plan'; } catch {}
-      // Skin: ?skin=now / ?skin=classic sets and persists it; otherwise the
-      // stored one; otherwise Classic.
+      // Skin: ?skin=simple|classic|now sets and persists it; otherwise the
+      // stored one. Simple is the default, and the first load after it shipped
+      // moves everyone onto it once; picking Classic or Now afterwards sticks.
       let urlSkin = null;
       try { urlSkin = new URLSearchParams(location.search).get('skin'); } catch (e) {}
-      if (urlSkin === 'now' || urlSkin === 'classic') {
+      if (SKINS.includes(urlSkin)) {
         skin = urlSkin;
-        try { localStorage.setItem(KEY_SKIN, skin); } catch (e) {}
       } else {
-        try { skin = localStorage.getItem(KEY_SKIN) === 'now' ? 'now' : 'classic'; } catch (e) { skin = 'classic'; }
+        let stored = null, introduced = false;
+        try { stored = localStorage.getItem(KEY_SKIN); introduced = !!localStorage.getItem(KEY_SIMPLE_INTRO); } catch (e) {}
+        skin = introduced && SKINS.includes(stored) ? stored : 'simple';
       }
+      try { localStorage.setItem(KEY_SKIN, skin); localStorage.setItem(KEY_SIMPLE_INTRO, '1'); } catch (e) {}
+      if (skin === 'simple') enterSimple();
       applySkin();
       setAppMode(skin === 'now' ? 'now' : savedMode);
 

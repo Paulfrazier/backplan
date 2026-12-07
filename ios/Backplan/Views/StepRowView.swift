@@ -7,6 +7,7 @@ struct StepRowView: View {
     let overflow: Bool
 
     @FocusState private var durationFocused: Bool
+    @Environment(\.simpleSkin) private var simpleSkin
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -16,6 +17,9 @@ struct StepRowView: View {
                     .foregroundStyle(.bpInk)
                     .submitLabel(.done)
 
+                // Simple leaves travel out; a step that already travels keeps
+                // its toggle so it can be switched off.
+                if !simpleSkin || step.travel != nil {
                 Button {
                     store.toggleTravel(stepID: step.id)
                 } label: {
@@ -34,6 +38,7 @@ struct StepRowView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(step.travel != nil ? "Turn off travel lookup" : "Look up real travel time")
+                }
             }
 
             HStack(spacing: 10) {

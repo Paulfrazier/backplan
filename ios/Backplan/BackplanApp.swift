@@ -13,6 +13,7 @@ struct BackplanApp: App {
         // Before anything can be scheduled, so a boundary that fires while the
         // app is open is shown rather than dropped.
         NotificationService.shared.installDelegate()
+        Skin.migrateToSimpleOnce()
         #if DEBUG
         DebugSeed.applyIfRequested()
         #endif

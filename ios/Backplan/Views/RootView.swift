@@ -8,7 +8,7 @@ import SwiftUI
 /// separately, so flipping back to Classic can never land on a tag it lacks.
 struct RootView: View {
     @AppStorage("backplan.mode") private var mode = "plan"
-    @AppStorage(Skin.storageKey) private var skin = Skin.classic
+    @AppStorage(Skin.storageKey) private var skin = Skin.simple
     /// Now tab showing (Now skin only). Entering the skin always opens on it.
     @State private var onNow = true
     /// Kid view takes the whole screen; the `backplan://kid` link sets this too.
@@ -19,6 +19,8 @@ struct RootView: View {
         Group {
             if skin == Skin.now {
                 nowTabs
+            } else if skin == Skin.simple {
+                SimplePlanView()
             } else {
                 classicTabs
             }
@@ -27,6 +29,8 @@ struct RootView: View {
         // widget can deliver the link before this view first appears.
         .onChange(of: router.tabRequest, initial: true) { _, request in
             guard let request else { return }
+            // Simple has one screen; a widget's Now / Day link just opens it.
+            if skin == Skin.simple { return }
             if request.tab == "now" {
                 if skin == Skin.now { onNow = true } else { mode = request.classicTab }
             } else {

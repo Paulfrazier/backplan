@@ -354,7 +354,7 @@ struct PlanView: View {
     }
 
     private var targetFieldLabel: String {
-        guard store.link.enabled else { return "Target time" }
+        guard store.link.enabled else { return "Be ready by" }
         return store.activeKey == .evening ? "Lights out at" : "Be there by"
     }
 

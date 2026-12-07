@@ -1,15 +1,35 @@
 import SwiftUI
 
-/// The two skins. Classic is the app as it always was; Now makes the countdown
-/// the home screen and demotes Plan / Day to setup tabs. Same data, same
-/// engine, same armed snapshot — flipping mid-countdown loses nothing.
+/// The three skins over the same data, engine and armed snapshot — flipping
+/// mid-countdown loses nothing.
+///  - Simple (the default): one plan on one screen. Time, steps, answer,
+///    Start countdown. Everything else is behind "More options".
+///  - Classic: the full app, Plan | Day.
+///  - Now: the countdown is the home screen, Plan / Day are setup tabs.
 enum Skin {
     static let storageKey = "backplan.skin"
+    static let simple = "simple"
     static let classic = "classic"
     static let now = "now"
+    /// Set once Simple has been made the default on this device, so someone who
+    /// later picks Classic or Now stays there.
+    static let simpleIntroKey = "backplan.simpleIntro"
+
+    /// The first launch after Simple shipped moves everyone onto it, once.
+    /// Runs before any view reads the skin (and before the debug seed, so
+    /// `-BPSkin` still wins).
+    static func migrateToSimpleOnce(_ defaults: UserDefaults = .standard) {
+        guard !defaults.bool(forKey: simpleIntroKey) else { return }
+        defaults.set(simple, forKey: storageKey)
+        defaults.set(true, forKey: simpleIntroKey)
+    }
 }
 
 private struct NowSkinKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private struct SimpleSkinKey: EnvironmentKey {
     static let defaultValue = false
 }
 
@@ -20,22 +40,33 @@ extension EnvironmentValues {
         get { self[NowSkinKey.self] }
         set { self[NowSkinKey.self] = newValue }
     }
+    /// True inside the Simple skin. Reused rows read it to drop the controls
+    /// Simple leaves out (the travel lookup).
+    var simpleSkin: Bool {
+        get { self[SimpleSkinKey.self] }
+        set { self[SimpleSkinKey.self] = newValue }
+    }
 }
 
-/// The one small control that moves between skins. In Classic it is the only
-/// trace of the Now skin; in Now it is the way back.
+/// Classic / Now's way between layouts, Simple included. Simple has its own
+/// single "More options" button instead.
 struct SkinSwitchButton: View {
-    @AppStorage(Skin.storageKey) private var skin = Skin.classic
+    @AppStorage(Skin.storageKey) private var skin = Skin.simple
 
     var body: some View {
-        let inNow = skin == Skin.now
-        Button {
-            skin = inNow ? Skin.classic : Skin.now
+        Menu {
+            Button("Simple") { skin = Skin.simple }
+            Button { skin = Skin.classic } label: {
+                if skin == Skin.classic { Label("Classic", systemImage: "checkmark") } else { Text("Classic") }
+            }
+            Button { skin = Skin.now } label: {
+                if skin == Skin.now { Label("Now", systemImage: "checkmark") } else { Text("Now") }
+            }
         } label: {
-            Text(inNow ? "Classic layout" : "Now")
+            Text("Layout")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.bpPurpleElectric)
         }
-        .accessibilityLabel(inNow ? "Switch to the classic layout" : "Switch to the Now layout")
+        .accessibilityLabel("Change layout")
     }
 }

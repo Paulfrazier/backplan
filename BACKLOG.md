@@ -5,6 +5,27 @@ Roadmap for features beyond the MVP. Backplan is a single-file static app
 no-backend / client-only solutions where possible.
 
 ## Done
+- [x] **Simple mode (default skin)** — web + iOS. Paul (Dec 6): "it was a bit
+  confusing with all the options we've added … need to be able to do a plan
+  easily." A third skin beside Classic and Now, and now the default: one plan
+  on one screen, in the order you think it — Be ready by [time] [Today /
+  Tomorrow] → Start at … → Steps (add / quick-add / reorder) → Start countdown
+  → "Or start from a routine" (starters).
+  - **Hidden, not deleted.** Day, Now, the night pair, track-to-sleep, travel
+    lookups, places, saved templates, event name and Overview are all one
+    "More options" tap away (web: title-row link; iOS: toolbar button). From
+    Classic / Now, "Simple mode" (web) or the Layout menu (iOS) comes back.
+  - **Entering Simple switches the night pair and track-to-sleep off** and
+    forces Edit view, so the screen only ever answers one question. Off, not
+    erased: the morning plan and sleep settings survive.
+  - **One-time migration**: the first load after this shipped moves everyone
+    onto Simple (`backplan:simpleIntro` / `backplan.simpleIntro`); choosing
+    Classic or Now afterwards sticks. `?skin=simple|classic|now` / `-BPSkin`.
+  - Web Simple is the Classic DOM re-ordered (flex `order`) and trimmed with
+    CSS so they can't drift; iOS `SimplePlanView` reuses the result card, step
+    rows, quick-add bar and arm bar. A step that already travels keeps its 🚗
+    toggle so it can be turned off.
+  - "Target time" now reads "Be ready by" everywhere.
 - [x] Backwards time math (target → per-step start times → overall start)
 - [x] Timeline strip with "now" marker + countdown
 - [x] Templates saved to localStorage
