@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// Plan | Day. The selected tab is persisted, and either side can switch it —
+/// Plan | Day | Checklists | To-do. The selected tab is persisted, and either side can switch it —
 /// "Add to Day" jumps to Day, a linked block's "Edit plan" jumps back.
 ///
 /// The Now skin wraps the same two screens behind a Now tab. Classic's tab
-/// storage only ever holds "plan" / "day"; whether Now is showing is held
+/// storage holds "plan" / "day" / "lists" / "todo"; whether Now is showing is held
 /// separately, so flipping back to Classic can never land on a tag it lacks.
 struct RootView: View {
     @AppStorage("backplan.mode") private var mode = "plan"
+    /// Simple's tab: "plan" / "lists" / "todo". Anything else reads as "plan".
+    @AppStorage("backplan.simpleTab") private var simpleTab = "plan"
     @AppStorage(Skin.storageKey) private var skin = Skin.simple
     /// Now tab showing (Now skin only). Entering the skin always opens on it.
     @State private var onNow = true
@@ -20,7 +22,7 @@ struct RootView: View {
             if skin == Skin.now {
                 nowTabs
             } else if skin == Skin.simple {
-                SimplePlanView()
+                simpleTabs
             } else {
                 classicTabs
             }
@@ -29,8 +31,8 @@ struct RootView: View {
         // widget can deliver the link before this view first appears.
         .onChange(of: router.tabRequest, initial: true) { _, request in
             guard let request else { return }
-            // Simple has one screen; a widget's Now / Day link just opens it.
-            if skin == Skin.simple { return }
+            // Simple's plan is one screen; a widget's Now / Day link opens it.
+            if skin == Skin.simple { simpleTab = "plan"; return }
             if request.tab == "now" {
                 if skin == Skin.now { onNow = true } else { mode = request.classicTab }
             } else {
@@ -41,6 +43,25 @@ struct RootView: View {
         .fullScreenCover(isPresented: $kidView) { KidView() }
     }
 
+    private var simpleTabs: some View {
+        let selection = Binding<String>(
+            get: { ["plan", "lists", "todo"].contains(simpleTab) ? simpleTab : "plan" },
+            set: { simpleTab = $0 }
+        )
+        return TabView(selection: selection) {
+            SimplePlanView()
+                .tabItem { Label("Plan", systemImage: "arrow.uturn.backward.circle") }
+                .tag("plan")
+            ChecklistsView()
+                .tabItem { Label("Checklists", systemImage: "checklist") }
+                .tag("lists")
+            TodoView()
+                .tabItem { Label("To-do", systemImage: "list.number") }
+                .tag("todo")
+        }
+        .tint(.bpPurpleElectric)
+    }
+
     private var classicTabs: some View {
         TabView(selection: $mode) {
             PlanView()
@@ -49,6 +70,12 @@ struct RootView: View {
             DayView()
                 .tabItem { Label("Day", systemImage: "calendar.day.timeline.left") }
                 .tag("day")
+            ChecklistsView()
+                .tabItem { Label("Checklists", systemImage: "checklist") }
+                .tag("lists")
+            TodoView()
+                .tabItem { Label("To-do", systemImage: "list.number") }
+                .tag("todo")
         }
         .tint(.bpPurpleElectric)
     }
@@ -72,6 +99,12 @@ struct RootView: View {
             DayView()
                 .tabItem { Label("Day", systemImage: "calendar.day.timeline.left") }
                 .tag("day")
+            ChecklistsView()
+                .tabItem { Label("Checklists", systemImage: "checklist") }
+                .tag("lists")
+            TodoView()
+                .tabItem { Label("To-do", systemImage: "list.number") }
+                .tag("todo")
         }
         .environment(\.nowSkin, true)
         .tint(.bpPurpleElectric)

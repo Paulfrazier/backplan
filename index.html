@@ -1576,7 +1576,7 @@
       cursor: pointer;
       line-height: 1.25;
     }
-    .mode-tabs button + button { border-left: var(--line-strong); }
+    .mode-tabs button:not([hidden]) ~ button { border-left: var(--line-strong); }
     .mode-tabs button[aria-selected="true"] { background: var(--purple-electric); color: #fff; }
     .mode-tabs button:focus-visible { outline: 3px solid var(--purple-electric); outline-offset: -5px; }
     .mode-tabs .tab-sub { display: block; font-weight: 500; font-size: 12px; opacity: 0.8; }
@@ -1584,7 +1584,11 @@
        makes Plan a `button + button`, so its divider has to be cancelled or
        Classic would grow a stray left border. */
     .mode-tabs button[hidden] { display: none; }
-    .mode-tabs button[hidden] + button { border-left: 0; }
+    /* Four or five tabs don't fit their sub-lines on a phone. */
+    @media (max-width: 560px) {
+      .mode-tabs.many .tab-sub { display: none; }
+      .mode-tabs.many button { padding: 10px 6px; font-size: 14px; }
+    }
 
     /* ── Skin switch ──
        Classic's only visible change: one quiet link on the title row. */
@@ -1615,7 +1619,8 @@
     .only-simple { display: none; }
     body[data-skin="simple"] .only-simple { display: inline; }
     body[data-skin="simple"] .not-simple { display: none !important; }
-    body[data-skin="simple"] .mode-tabs,
+    body[data-skin="simple"] #tab-day,
+    body[data-skin="simple"] #tab-now,
     body[data-skin="simple"] #plan-tabs,
     body[data-skin="simple"] #bridge,
     body[data-skin="simple"] #track,
@@ -2218,6 +2223,117 @@
       .travel-places .place-field { flex: 0 0 auto; }
     }
 
+    /* ═══ Checklists ═══ */
+    .cl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s3); }
+    .cl-card {
+      appearance: none; text-align: left; cursor: pointer;
+      background: var(--card); border: var(--line-strong); border-radius: var(--radius);
+      box-shadow: var(--shadow); padding: var(--s3); font: inherit; color: var(--ink);
+      display: flex; flex-direction: column; gap: 4px;
+      transition: transform 0.12s var(--bounce), box-shadow 0.12s;
+    }
+    .cl-card:hover { transform: translate(-2px, -2px); box-shadow: var(--shadow-lg); }
+    .cl-card:focus-visible { outline: 3px solid var(--purple-electric); outline-offset: 2px; }
+    .cl-card .cl-glyph { font-size: 28px; line-height: 1; }
+    .cl-card .cl-name { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 18px; }
+    .cl-card .cl-status { font-size: 13.5px; color: var(--muted); }
+    .cl-card.in-run .cl-status { color: var(--purple-electric); font-weight: 600; }
+    .cl-card.cleared-today .cl-status { color: var(--lime-ink); font-weight: 600; }
+    .cl-card.new { border-style: dashed; box-shadow: none; justify-content: center; align-items: center; color: var(--muted); min-height: 110px; }
+    .cl-back { appearance: none; border: 0; background: none; padding: 0; margin: 0 0 var(--s3);
+      font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 14px; color: var(--purple-electric); cursor: pointer; }
+    .cl-head { display: flex; align-items: center; gap: var(--s2); }
+    .cl-head .cl-glyph { font-size: 34px; line-height: 1; }
+    .cl-head .cl-title { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 26px; margin: 0; letter-spacing: -0.01em; }
+    .cl-progress { margin-top: var(--s3); }
+    .cl-progress .cl-count { font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+    .cl-bar { height: 12px; border: var(--line-strong); border-radius: 999px; background: #fff; overflow: hidden; }
+    .cl-bar > span { display: block; height: 100%; background: var(--lime); transition: width 0.25s var(--bounce); }
+    .cl-clear {
+      margin-top: var(--s3); padding: var(--s3); border: var(--line-strong); border-radius: 12px;
+      background: var(--lime-tint); font-family: "Space Grotesk", sans-serif;
+    }
+    .cl-clear b { display: block; font-size: 22px; color: var(--lime-ink); }
+    .cl-items { list-style: none; margin: var(--s3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
+    .cl-item {
+      appearance: none; width: 100%; min-height: 56px; text-align: left; cursor: pointer;
+      display: flex; align-items: center; gap: var(--s3);
+      background: #fff; border: var(--line-strong); border-radius: 12px; box-shadow: var(--shadow-sm);
+      padding: 10px var(--s3); font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 18px; color: var(--ink);
+      transition: transform 0.12s var(--bounce), box-shadow 0.12s, background 0.15s;
+    }
+    .cl-item:active { transform: translate(2px, 2px); box-shadow: none; }
+    .cl-item:focus-visible { outline: 3px solid var(--purple-electric); outline-offset: 2px; }
+    .cl-box { flex: 0 0 auto; width: 28px; height: 28px; border: var(--line-strong); border-radius: 8px; background: #fff;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 18px; }
+    .cl-item .cl-text { flex: 1 1 auto; }
+    .cl-item .cl-when { font-size: 13px; font-weight: 500; color: var(--muted); }
+    .cl-item.done { background: var(--lime-tint); box-shadow: none; border-color: var(--rule); color: var(--muted); }
+    .cl-item.done .cl-text { text-decoration: line-through; }
+    .cl-item.done .cl-box { background: var(--lime); border-color: var(--ink); color: var(--ink); }
+    .cl-actions { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s4); }
+    .cl-edit-row { display: flex; gap: var(--s2); align-items: center; }
+    .cl-edit-row + .cl-edit-row { margin-top: var(--s2); }
+    .cl-edit-row input[type="text"] { flex: 1 1 auto; min-width: 0; }
+    .cl-edit-row .cl-glyph-in { flex: 0 0 64px; text-align: center; font-size: 22px; }
+    .icon-btn { appearance: none; width: 36px; height: 36px; flex: 0 0 auto; border: var(--line-hair); border-radius: 8px;
+      background: #fff; cursor: pointer; font-size: 15px; color: var(--ink); }
+    .icon-btn:hover { border-color: var(--ink); }
+    .icon-btn:disabled { opacity: 0.35; cursor: default; }
+    .icon-btn.danger:hover { background: var(--coral); color: #fff; border-color: var(--ink); }
+    .cl-edit-items { list-style: none; margin: var(--s3) 0; padding: 0; }
+    .danger-link { appearance: none; border: 0; background: none; color: #b4321a; font-weight: 600; cursor: pointer; padding: 0; font: inherit; font-size: 14px; }
+
+    /* ═══ To-do ═══ */
+    .td-add { display: flex; gap: var(--s2); margin-bottom: var(--s4); }
+    .td-add input { flex: 1 1 auto; min-width: 0; font-size: 17px; }
+    .td-kicker { margin: 0 0 4px; font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 13px;
+      letter-spacing: 0.08em; text-transform: uppercase; color: var(--purple-electric); }
+    .td-hero-title { margin: 0 0 var(--s2); font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 28px; line-height: 1.2; overflow-wrap: anywhere; }
+    .td-hero-actions { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s3); }
+    .td-hero-actions .btn.done { background: var(--lime); }
+    .td-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1.5px solid var(--ink);
+      font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 12.5px; background: #f3eefc; white-space: nowrap; }
+    .td-chip.overdue { background: var(--coral); color: #fff; }
+    .td-chip.soon { background: #fdf5e2; color: #8a6100; border-color: #8a6100; }
+    .td-chip.must { background: var(--purple-electric); color: #fff; }
+    .td-chip.wait { background: #fff; color: var(--muted); border-color: var(--rule); }
+    .td-chip.quick { background: var(--lime-tint); color: var(--lime-ink); border-color: var(--lime-ink); }
+    .td-toast { margin: 0 0 var(--s3); padding: 10px var(--s3); border-radius: 10px; background: var(--lime-tint);
+      border: 1.5px solid var(--lime-ink); color: var(--lime-ink); font-weight: 600; }
+    .td-list { list-style: none; margin: 0; padding: 0; }
+    .td-row + .td-row { border-top: var(--line-hair); }
+    .td-line { display: flex; align-items: center; gap: var(--s2); padding: 10px 0; }
+    .td-line .td-chip { flex: 0 0 auto; }
+    .td-check { appearance: none; flex: 0 0 auto; width: 28px; height: 28px; border-radius: 999px; border: var(--line-strong);
+      background: #fff; cursor: pointer; font-size: 15px; line-height: 1; padding: 0; color: var(--ink); }
+    .td-check:hover { background: var(--lime-tint); }
+    .td-done .td-check { background: var(--lime); }
+    .td-title { appearance: none; border: 0; background: none; padding: 4px 0; flex: 1 1 auto; min-width: 0; text-align: left;
+      font: inherit; font-size: 16px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+    .td-done .td-title { text-decoration: line-through; color: var(--muted); }
+    .td-meta { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+    .td-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 8px; vertical-align: middle; background: var(--rule); }
+    .td-dot.i2 { background: var(--purple-electric); }
+    .td-dot.i1 { background: #b9a6ee; }
+    .td-editor { padding: 4px 0 var(--s3) 38px; display: flex; flex-direction: column; gap: var(--s2); }
+    .td-editor input[type="text"] { width: 100%; }
+    .td-seg { display: inline-flex; border: var(--line-strong); border-radius: 10px; overflow: hidden; }
+    .td-seg button { appearance: none; border: 0; background: #fff; padding: 7px 12px; font-family: "Space Grotesk", sans-serif;
+      font-weight: 700; font-size: 13.5px; cursor: pointer; color: var(--ink); }
+    .td-seg button + button { border-left: var(--line-strong); }
+    .td-seg button[aria-pressed="true"] { background: var(--purple-electric); color: #fff; }
+    .td-opts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .td-opt { appearance: none; border: 1.5px solid var(--ink); background: #fff; border-radius: 999px; padding: 5px 12px;
+      font-family: "Space Grotesk", sans-serif; font-weight: 600; font-size: 13px; cursor: pointer; color: var(--ink); }
+    .td-opt[aria-pressed="true"] { background: var(--ink); color: #fff; }
+    .td-opts input[type="date"] { font-size: 13px; padding: 4px 8px; border: 1.5px solid var(--ink); border-radius: 8px; }
+    .td-label { font-size: 12.5px; color: var(--muted); font-weight: 600; min-width: 74px; }
+    details.td-more { margin-top: var(--s4); }
+    details.td-more summary { cursor: pointer; font-family: "Space Grotesk", sans-serif; font-weight: 700; color: var(--purple); }
+    details.td-more .panel { margin-top: var(--s2); }
+    .td-empty { color: var(--muted); font-size: 16px; margin: 0; }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation: none !important;
@@ -2237,6 +2353,8 @@
       <button type="button" role="tab" id="tab-now" aria-selected="false" aria-controls="mode-now" hidden>Now<span class="tab-sub">what’s next</span></button>
       <button type="button" role="tab" id="tab-plan" aria-selected="true" aria-controls="mode-plan">Plan<span class="tab-sub">one target</span></button>
       <button type="button" role="tab" id="tab-day" aria-selected="false" aria-controls="mode-day">Day<span class="tab-sub">fixed times + blocks</span></button>
+      <button type="button" role="tab" id="tab-lists" aria-selected="false" aria-controls="mode-lists">Checklists<span class="tab-sub">routines</span></button>
+      <button type="button" role="tab" id="tab-todo" aria-selected="false" aria-controls="mode-todo">To-do<span class="tab-sub">top thing first</span></button>
     </div>
 
     <div id="mode-plan" role="tabpanel" aria-labelledby="tab-plan">
@@ -2608,6 +2726,20 @@
           <button class="btn" type="button" id="now-go-day">Plan your day</button>
         </div>
       </section>
+    </div>
+
+    <!-- Checklists: reusable routines, cleared each time. Rendered by renderLists(). -->
+    <div id="mode-lists" role="tabpanel" aria-labelledby="tab-lists" hidden>
+      <div id="cl-root"></div>
+    </div>
+
+    <!-- To-do: one list, most important on top. Rendered by renderTodo(). -->
+    <div id="mode-todo" role="tabpanel" aria-labelledby="tab-todo" hidden>
+      <form class="td-add" id="td-add" autocomplete="off">
+        <input type="text" id="td-input" placeholder="What needs doing?" aria-label="New to-do" maxlength="200" />
+        <button class="btn primary" type="submit">Add</button>
+      </form>
+      <div id="td-root"></div>
     </div>
 
     <footer>
@@ -5953,6 +6085,8 @@
       day: 'Pin the times that can’t move, drop in everything else, see when to leave.',
       now: 'The next thing you have to do, and when.',
       simple: 'When do you need to be ready? Add what you have to do first, and see when to start.',
+      lists: 'The routines you run again and again. Tick them off, see them cleared.',
+      todo: 'Get it out of your head. The most important thing stays on top.',
     };
 
     let appMode = 'plan';
@@ -7128,6 +7262,9 @@
     function applySkin() {
       document.body.dataset.skin = skin;
       $tabNow.hidden = skin !== 'now';
+      // Simple's bar is Plan · Checklists · To-do; Day and Now live behind More options.
+      $tabDay.hidden = skin === 'simple';
+      document.querySelector('.mode-tabs').classList.toggle('many', skin !== 'simple');
       // Simple: one way out, to everything. Classic / Now: the way back, plus
       // the existing Classic <-> Now switch.
       const next = skin === 'simple' ? 'classic' : skin === 'now' ? 'classic' : 'now';
@@ -7177,15 +7314,21 @@
     $tabNow.addEventListener('click', () => setAppMode('now'));
 
     function setAppMode(mode) {
-      appMode = skin === 'simple' ? 'plan'
+      // Checklists and To-do are in every skin; Simple has no Day or Now.
+      appMode = mode === 'lists' || mode === 'todo' ? mode
+        : skin === 'simple' ? 'plan'
         : mode === 'day' ? 'day' : (mode === 'now' && skin === 'now') ? 'now' : 'plan';
       $modePlan.hidden = appMode !== 'plan';
       $modeDay.hidden = appMode !== 'day';
       $modeNow.hidden = appMode !== 'now';
+      $modeLists.hidden = appMode !== 'lists';
+      $modeTodo.hidden = appMode !== 'todo';
       $tabNow.setAttribute('aria-selected', String(appMode === 'now'));
       $tabPlan.setAttribute('aria-selected', String(appMode === 'plan'));
       $tabDay.setAttribute('aria-selected', String(appMode === 'day'));
-      $thesis.textContent = skin === 'simple' ? THESIS.simple : THESIS[appMode];
+      $tabLists.setAttribute('aria-selected', String(appMode === 'lists'));
+      $tabTodo.setAttribute('aria-selected', String(appMode === 'todo'));
+      $thesis.textContent = skin === 'simple' && appMode === 'plan' ? THESIS.simple : THESIS[appMode];
       // Now is a skin's home, not a Classic tab — don't hand it to Classic.
       if (appMode !== 'now') { try { localStorage.setItem(KEY_MODE, appMode); } catch {} }
       // The arm strip follows the tab, so the Day can start (and show) the
@@ -7201,6 +7344,10 @@
       } else if (appMode === 'now') {
         refreshLinkedBlocks();
         compute();   // renderArm → renderNow
+      } else if (appMode === 'lists') {
+        renderLists();
+      } else if (appMode === 'todo') {
+        renderTodo();
       } else {
         compute();
       }
@@ -7208,8 +7355,527 @@
     $tabPlan.addEventListener('click', () => setAppMode('plan'));
     $tabDay.addEventListener('click', () => setAppMode('day'));
 
+    // ═══════════════════════════════════════════════════════════════════════
+    // Checklists — routines you clear every time (Leaving the house, Gym…).
+    //   Tick items off; ticked ones sink, so what's left is always on top.
+    //   "All clear" stamps the time, which is the answer to "did I lock the
+    //   door?". A run older than 3 hours is a new occasion and starts fresh.
+    //   KEEP IN SYNC with iOS ChecklistStore: shape, starters, 3h rule.
+    // ═══════════════════════════════════════════════════════════════════════
+    const KEY_CHECKLISTS = 'backplan:checklists';
+    const CL_STALE_MS = 3 * 60 * 60 * 1000;
+    const CL_STARTERS = [
+      ['🚪', 'Leaving the house', ['Keys', 'Wallet', 'Phone', 'Headphones', 'Water bottle', 'Stove off', 'Lights off', 'Lock the door']],
+      ['🏋️', 'Gym', ['Shoes', 'Water bottle', 'Towel', 'Headphones', 'Lock', 'Membership card / app']],
+      ['🌙', 'Before bed', ['Phone on charger', 'Alarm set', 'Meds', 'Doors locked', 'Tomorrow’s clothes out']],
+      ['🧳', 'Overnight trip', ['Charger', 'Toothbrush', 'Meds', 'Clothes', 'Glasses / contacts', 'ID']],
+    ];
+    function escHTML(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function validStamp(s) { return typeof s === 'string' && !Number.isNaN(Date.parse(s)); }
+    function makeChecklist(glyph, name, texts) {
+      return { id: newId(), name, glyph, items: texts.map(text => ({ id: newId(), text })),
+        run: null, lastCleared: null, timesCleared: 0 };
+    }
+    function normalizeChecklist(c) {
+      if (!c || typeof c !== 'object') return null;
+      const items = (Array.isArray(c.items) ? c.items : [])
+        .filter(i => i && typeof i.text === 'string' && i.text.trim())
+        .map(i => ({ id: i.id || newId(), text: i.text }));
+      let run = null;
+      if (c.run && validStamp(c.run.startedAt)) {
+        const checked = {};
+        for (const i of items) if (c.run.checked && validStamp(c.run.checked[i.id])) checked[i.id] = c.run.checked[i.id];
+        run = { startedAt: c.run.startedAt, checked, clearedAt: validStamp(c.run.clearedAt) ? c.run.clearedAt : null };
+      }
+      return { id: c.id || newId(), name: String(c.name || 'Untitled'), glyph: String(c.glyph || '✅'), items, run,
+        lastCleared: validStamp(c.lastCleared) ? c.lastCleared : null,
+        timesCleared: Number.isFinite(c.timesCleared) ? c.timesCleared : 0 };
+    }
+    let checklists = [];
+    function loadChecklists() {
+      let raw = null;
+      try { raw = localStorage.getItem(KEY_CHECKLISTS); } catch (e) {}
+      if (raw == null) {
+        checklists = CL_STARTERS.map(([g, n, t]) => makeChecklist(g, n, t));
+        persistChecklists();
+        return;
+      }
+      try {
+        const a = JSON.parse(raw);
+        checklists = Array.isArray(a) ? a.map(normalizeChecklist).filter(Boolean) : [];
+      } catch (e) { checklists = []; }
+    }
+    function persistChecklists() {
+      try { localStorage.setItem(KEY_CHECKLISTS, JSON.stringify(checklists)); } catch (e) {}
+    }
+
+    const clView = { id: null, editing: false, confirmDelete: false };
+    const $modeLists = document.getElementById('mode-lists');
+    const $tabLists = document.getElementById('tab-lists');
+    const $clRoot = document.getElementById('cl-root');
+
+    function clDoneCount(c) { return c.run ? c.items.filter(i => c.run.checked[i.id]).length : 0; }
+    function clComplete(c) { return !!c.run && c.items.length > 0 && clDoneCount(c) === c.items.length; }
+    function clExpire(c, now = Date.now()) {
+      if (c.run && now - Date.parse(c.run.startedAt) > CL_STALE_MS) { c.run = null; return true; }
+      return false;
+    }
+    function clExpireAll() {
+      let changed = false;
+      for (const c of checklists) if (clExpire(c)) changed = true;
+      if (changed) persistChecklists();
+      return changed;
+    }
+    function shortDay(d) {
+      return d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + d.getDate();
+    }
+    function clStatus(c) {
+      if (c.run && !clComplete(c)) return { cls: 'in-run', text: `${clDoneCount(c)} of ${c.items.length} done` };
+      if (c.lastCleared) {
+        const d = new Date(c.lastCleared);
+        const off = isoOffset(localISO(d));
+        const text = off === 0 ? 'Cleared ' + fmtTime(d) : off === -1 ? 'Cleared yesterday' : 'Cleared ' + shortDay(d);
+        return { cls: off === 0 ? 'cleared-today' : '', text };
+      }
+      return { cls: '', text: 'Not run yet' };
+    }
+    function clIndexHTML() {
+      const cards = checklists.map(c => {
+        const st = clStatus(c);
+        const n = c.items.length;
+        return `<button type="button" class="cl-card ${st.cls}" data-open="${c.id}">` +
+          `<span class="cl-glyph" aria-hidden="true">${escHTML(c.glyph)}</span>` +
+          `<span class="cl-name">${escHTML(c.name)}</span>` +
+          `<span class="cl-status">${n} item${n === 1 ? '' : 's'} · ${escHTML(st.text)}</span></button>`;
+      }).join('');
+      return `<div class="cl-grid">${cards}<button type="button" class="cl-card new" data-new="1">+ New checklist</button></div>`;
+    }
+    function clRunHTML(c) {
+      const n = c.items.length;
+      const done = clDoneCount(c);
+      const checked = c.run ? c.run.checked : {};
+      const open = c.items.filter(i => !checked[i.id]);
+      // Ticked ones sink, in the order they were ticked.
+      const ticked = c.items.filter(i => checked[i.id]).sort((a, b) => checked[a.id].localeCompare(checked[b.id]));
+      const item = (i, on) => `<li><button type="button" class="cl-item${on ? ' done' : ''}" data-tick="${i.id}" aria-pressed="${on}">` +
+        `<span class="cl-box" aria-hidden="true">${on ? '✓' : ''}</span><span class="cl-text">${escHTML(i.text)}</span>` +
+        (on ? `<span class="cl-when">${fmtTime(new Date(checked[i.id]))}</span>` : '') + `</button></li>`;
+      const clear = clComplete(c) && c.run.clearedAt
+        ? `<div class="cl-clear" role="status"><b>All clear ✓</b>Cleared at ${fmtTime(new Date(c.run.clearedAt))}</div>` : '';
+      return `<button type="button" class="cl-back" data-back="1">← All checklists</button>` +
+        `<section class="hero"><div class="cl-head"><span class="cl-glyph" aria-hidden="true">${escHTML(c.glyph)}</span>` +
+        `<h3 class="cl-title">${escHTML(c.name)}</h3></div>` +
+        `<div class="cl-progress"><div class="cl-count" aria-live="polite">${n ? `${done} of ${n} done` : 'No items yet'}</div>` +
+        `<div class="cl-bar"><span style="width:${n ? Math.round(done / n * 100) : 0}%"></span></div></div>${clear}</section>` +
+        (n ? `<ul class="cl-items">${open.map(i => item(i, false)).join('')}${ticked.map(i => item(i, true)).join('')}</ul>`
+           : `<p class="td-empty">Nothing on this list yet. Tap Edit to add what you always need.</p>`) +
+        `<div class="cl-actions">${c.run ? '<button class="btn" type="button" data-reset="1">Start over</button>' : ''}` +
+        `<button class="btn ghost" type="button" data-edit="1">Edit</button></div>`;
+    }
+    function clEditHTML(c) {
+      const last = c.items.length - 1;
+      const rows = c.items.map((i, k) => `<li class="cl-edit-row">` +
+        `<input type="text" value="${escHTML(i.text)}" data-item-text="${i.id}" aria-label="Item ${k + 1}" maxlength="120" />` +
+        `<button type="button" class="icon-btn" data-up="${i.id}" aria-label="Move up"${k === 0 ? ' disabled' : ''}>↑</button>` +
+        `<button type="button" class="icon-btn" data-down="${i.id}" aria-label="Move down"${k === last ? ' disabled' : ''}>↓</button>` +
+        `<button type="button" class="icon-btn danger" data-del="${i.id}" aria-label="Remove ${escHTML(i.text)}">✕</button></li>`).join('');
+      return `<button type="button" class="cl-back" data-back="1">← All checklists</button>` +
+        `<section class="panel"><div class="cl-edit-row">` +
+        `<input type="text" class="cl-glyph-in" value="${escHTML(c.glyph)}" data-glyph="1" aria-label="Emoji" maxlength="8" />` +
+        `<input type="text" value="${escHTML(c.name)}" data-name="1" aria-label="Checklist name" maxlength="60" /></div>` +
+        `<ul class="cl-edit-items">${rows}</ul>` +
+        `<form class="cl-edit-row" data-add-form="1"><input type="text" placeholder="Add an item…" data-add="1" aria-label="New item" maxlength="120" />` +
+        `<button class="btn" type="submit">Add</button></form></section>` +
+        `<div class="cl-actions"><button class="btn primary" type="button" data-done-edit="1">Done</button></div>` +
+        `<p style="margin-top: var(--s4)"><button class="danger-link" type="button" data-delete-list="1">` +
+        `${clView.confirmDelete ? 'Tap again to delete “' + escHTML(c.name) + '”' : 'Delete this checklist'}</button></p>`;
+    }
+    function renderLists() {
+      clExpireAll();
+      const c = clView.id && checklists.find(x => x.id === clView.id);
+      if (!c) { clView.id = null; clView.editing = false; }
+      $clRoot.innerHTML = !c ? clIndexHTML() : clView.editing ? clEditHTML(c) : clRunHTML(c);
+      if (appMode === 'lists') document.title = c ? `${c.name} — Backplan` : 'Checklists — Backplan';
+    }
+    function clToggle(c, itemId) {
+      const now = new Date();
+      const stamp = now.toISOString();
+      clExpire(c, now.getTime());
+      if (!c.run) c.run = { startedAt: stamp, checked: {}, clearedAt: null };
+      if (c.run.checked[itemId]) delete c.run.checked[itemId];
+      else c.run.checked[itemId] = stamp;
+      if (clComplete(c) && !c.run.clearedAt) {
+        // Counted once per run: untick-and-retick doesn't clear it twice.
+        c.run.clearedAt = stamp;
+        c.lastCleared = stamp;
+        c.timesCleared += 1;
+      } else if (!c.run.clearedAt && !Object.keys(c.run.checked).length) {
+        c.run = null;
+      }
+      persistChecklists();
+    }
+    function clFinishEdit(c) {
+      if (!c) return;
+      c.name = c.name.trim() || 'Untitled';
+      c.glyph = c.glyph.trim() || '✅';
+      c.items = c.items.filter(i => i.text.trim());
+      if (c.run) for (const id of Object.keys(c.run.checked)) if (!c.items.some(i => i.id === id)) delete c.run.checked[id];
+      clView.confirmDelete = false;
+      persistChecklists();
+    }
+    $clRoot.addEventListener('click', (e) => {
+      const t = e.target.closest('button');
+      if (!t || t.type === 'submit') return;
+      const d = t.dataset;
+      const c = checklists.find(x => x.id === clView.id);
+      if (d.open) {
+        clView.id = d.open; clView.editing = false; clView.confirmDelete = false;
+        renderLists(); window.scrollTo(0, 0);
+        return;
+      }
+      if (d.new) {
+        const n = makeChecklist('✅', 'New checklist', []);
+        checklists.push(n); persistChecklists();
+        clView.id = n.id; clView.editing = true;
+        renderLists();
+        const name = $clRoot.querySelector('[data-name]');
+        if (name) { name.focus(); name.select(); }
+        return;
+      }
+      if (d.back) {
+        if (clView.editing) clFinishEdit(c);
+        clView.id = null; clView.editing = false;
+        renderLists();
+        return;
+      }
+      if (!c) return;
+      if (d.tick) {
+        const refocus = document.activeElement === t;
+        clToggle(c, d.tick);
+        renderLists();
+        if (refocus) { const b = $clRoot.querySelector(`[data-tick="${d.tick}"]`); if (b) b.focus(); }
+        return;
+      }
+      if (d.reset) { c.run = null; persistChecklists(); renderLists(); return; }
+      if (d.edit) { clView.editing = true; renderLists(); return; }
+      if (d.doneEdit) { clFinishEdit(c); clView.editing = false; renderLists(); return; }
+      const move = (id, by) => {
+        const k = c.items.findIndex(i => i.id === id);
+        const j = k + by;
+        if (k < 0 || j < 0 || j >= c.items.length) return;
+        [c.items[k], c.items[j]] = [c.items[j], c.items[k]];
+        persistChecklists(); renderLists();
+        const b = $clRoot.querySelector(`[data-${by < 0 ? 'up' : 'down'}="${id}"]`);
+        if (b && !b.disabled) b.focus();
+      };
+      if (d.up) { move(d.up, -1); return; }
+      if (d.down) { move(d.down, 1); return; }
+      if (d.del) {
+        c.items = c.items.filter(i => i.id !== d.del);
+        if (c.run) delete c.run.checked[d.del];
+        persistChecklists(); renderLists();
+        return;
+      }
+      if (d.deleteList) {
+        if (!clView.confirmDelete) { clView.confirmDelete = true; renderLists(); return; }
+        checklists = checklists.filter(x => x !== c);
+        persistChecklists();
+        clView.id = null; clView.editing = false; clView.confirmDelete = false;
+        renderLists();
+      }
+    });
+    // Typing edits the model in place — no re-render, so focus stays put.
+    $clRoot.addEventListener('input', (e) => {
+      const c = checklists.find(x => x.id === clView.id);
+      if (!c) return;
+      const el = e.target;
+      if (el.dataset.name !== undefined) c.name = el.value;
+      else if (el.dataset.glyph !== undefined) c.glyph = el.value;
+      else if (el.dataset.itemText) {
+        const i = c.items.find(x => x.id === el.dataset.itemText);
+        if (i) i.text = el.value;
+      } else return;
+      persistChecklists();
+    });
+    $clRoot.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const c = checklists.find(x => x.id === clView.id);
+      const input = e.target.querySelector('[data-add]');
+      if (!c || !input) return;
+      const text = input.value.trim();
+      if (!text) return;
+      c.items.push({ id: newId(), text });
+      persistChecklists();
+      renderLists();
+      const next = $clRoot.querySelector('[data-add]');
+      if (next) next.focus();
+    });
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // To-do — one list, the most important thing on top.
+    //   Score = how much it matters + how soon it's due + how long it has been
+    //   waiting (so nothing rots at the bottom) + a nudge for quick wins. The
+    //   top one becomes "Do this next", so there's no list to decide from.
+    //   KEEP IN SYNC with iOS TodoRanker: every constant below is mirrored.
+    // ═══════════════════════════════════════════════════════════════════════
+    const KEY_TODOS = 'backplan:todos';
+    const TD_IMP = [0, 20, 50];
+    const TD_DONE_KEEP_DAYS = 60;
+    let todos = [];
+    const tdView = { open: null, toast: null, toastTimer: 0, more: { snoozed: false, done: false }, day: null };
+    const $modeTodo = document.getElementById('mode-todo');
+    const $tabTodo = document.getElementById('tab-todo');
+    const $tdRoot = document.getElementById('td-root');
+    const $tdAdd = document.getElementById('td-add');
+    const $tdInput = document.getElementById('td-input');
+
+    function normalizeTodo(t) {
+      if (!t || typeof t.title !== 'string' || !t.title.trim()) return null;
+      return {
+        id: t.id || newId(),
+        title: t.title,
+        importance: [0, 1, 2].includes(t.importance) ? t.importance : 1,
+        due: validISO(t.due) ? t.due : null,
+        quick: !!t.quick,
+        createdAt: validStamp(t.createdAt) ? t.createdAt : new Date().toISOString(),
+        doneAt: validStamp(t.doneAt) ? t.doneAt : null,
+        snoozedUntil: validISO(t.snoozedUntil) ? t.snoozedUntil : null,
+      };
+    }
+    function loadTodos() {
+      try {
+        const a = JSON.parse(localStorage.getItem(KEY_TODOS) || '[]');
+        const cutoff = Date.now() - TD_DONE_KEEP_DAYS * 86400000;
+        todos = (Array.isArray(a) ? a.map(normalizeTodo).filter(Boolean) : [])
+          .filter(t => !t.doneAt || Date.parse(t.doneAt) >= cutoff);
+      } catch (e) { todos = []; }
+    }
+    function persistTodos() {
+      try { localStorage.setItem(KEY_TODOS, JSON.stringify(todos)); } catch (e) {}
+    }
+    function isoPlus(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return localISO(d);
+    }
+    function isoDate(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+    function dueText(iso) {
+      const d = isoOffset(iso);
+      if (d < 0) return `Overdue ${-d} day${d === -1 ? '' : 's'}`;
+      if (d === 0) return 'Due today';
+      if (d === 1) return 'Due tomorrow';
+      const date = isoDate(iso);
+      return 'Due ' + (d <= 7 ? date.toLocaleDateString('en-US', { weekday: 'short' })
+        : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+    }
+    function todoScore(t) {
+      const imp = TD_IMP[t.importance] || 0;
+      let due = 0, d = null;
+      if (t.due) {
+        d = isoOffset(t.due);
+        due = d < 0 ? Math.min(80, 60 + 5 * -d) : d === 0 ? 50 : d === 1 ? 30 : d <= 3 ? 20 : d <= 7 ? 10 : 0;
+      }
+      const waited = Math.max(0, -isoOffset(localISO(new Date(t.createdAt))));
+      const age = Math.min(20, 2 * waited);
+      const quick = t.quick ? 5 : 0;
+      // The reason is the biggest single part; ties go due → importance → age → quick.
+      let key = null, best = 0;
+      for (const [k, v] of [['due', due], ['imp', imp], ['age', age], ['quick', quick]]) {
+        if (v > best) { key = k; best = v; }
+      }
+      let reason = null, cls = '';
+      if (key === 'due') { reason = dueText(t.due); cls = d < 0 ? 'overdue' : 'soon'; }
+      else if (key === 'imp') { reason = t.importance === 2 ? 'Must do' : 'Should do'; cls = t.importance === 2 ? 'must' : ''; }
+      else if (key === 'age') { reason = `Waiting ${waited} day${waited === 1 ? '' : 's'}`; cls = 'wait'; }
+      else if (key === 'quick') { reason = 'Quick win'; cls = 'quick'; }
+      return { score: imp + due + age + quick, key, reason, cls };
+    }
+    function todoSnoozed(t) { return !!t.snoozedUntil && isoOffset(t.snoozedUntil) > 0; }
+    function rankedTodos() {
+      const dueKey = t => t.due ? isoOffset(t.due) : 1e9;
+      return todos.filter(t => !t.doneAt && !todoSnoozed(t))
+        .map(t => ({ t, s: todoScore(t) }))
+        .sort((a, b) => b.s.score - a.s.score || dueKey(a.t) - dueKey(b.t) || a.t.createdAt.localeCompare(b.t.createdAt));
+    }
+    function tdChip(s) { return s.reason ? `<span class="td-chip ${s.cls}">${escHTML(s.reason)}</span>` : ''; }
+    function tdEditorHTML(t) {
+      const id = t.id;
+      const imp = ['Could', 'Should', 'Must'].map((label, k) =>
+        `<button type="button" data-imp="${k}" data-id="${id}" aria-pressed="${t.importance === k}">${label}</button>`).join('');
+      const sat = (6 - new Date().getDay() + 7) % 7;
+      const dues = [['None', null], ['Today', 0], ['Tomorrow', 1], ['This weekend', sat]].map(([label, off]) => {
+        const iso = off == null ? '' : isoPlus(off);
+        const on = off == null ? !t.due : t.due === iso;
+        return `<button type="button" class="td-opt" data-due="${iso}" data-id="${id}" aria-pressed="${on}">${label}</button>`;
+      }).join('');
+      return `<div class="td-editor">` +
+        `<input type="text" value="${escHTML(t.title)}" data-td-title="${id}" aria-label="Title" maxlength="200" />` +
+        `<div class="td-opts"><span class="td-label">Matters</span><div class="td-seg" role="group" aria-label="How much it matters">${imp}</div></div>` +
+        `<div class="td-opts"><span class="td-label">Due</span>${dues}` +
+        `<input type="date" data-due-date="${id}" value="${t.due || ''}" aria-label="Due date" /></div>` +
+        `<div class="td-opts"><span class="td-label">Size</span>` +
+        `<button type="button" class="td-opt" data-quick="${id}" aria-pressed="${t.quick}">⚡ Quick (5 min or less)</button></div>` +
+        `<div class="td-opts"><button type="button" class="btn ghost" data-snooze="${id}">Not today</button>` +
+        `<button type="button" class="danger-link" data-delete="${id}" style="margin-left: auto">Delete</button></div></div>`;
+    }
+    function tdRowHTML(t, s, kind) {
+      const meta = [];
+      if (kind === 'open') {
+        if (t.due && s.key !== 'due') meta.push(dueText(t.due));
+        if (t.quick && s.key !== 'quick') meta.push('⚡');
+      } else if (kind === 'snoozed') {
+        const off = isoOffset(t.snoozedUntil);
+        meta.push(off === 1 ? 'Back tomorrow' : 'Back ' + isoDate(t.snoozedUntil).toLocaleDateString('en-US', { weekday: 'short' }));
+      } else {
+        const d = new Date(t.doneAt);
+        meta.push(isoOffset(localISO(d)) === 0 ? fmtTime(d) : shortDay(d));
+      }
+      const check = kind === 'snoozed'
+        ? `<button type="button" class="td-opt" data-unsnooze="${t.id}">Bring back</button>`
+        : `<button type="button" class="td-check" data-${kind === 'done' ? 'undone' : 'done'}="${t.id}" aria-label="${kind === 'done' ? 'Mark not done' : 'Done'}: ${escHTML(t.title)}">${kind === 'done' ? '✓' : ''}</button>`;
+      return `<li class="td-row${kind === 'done' ? ' td-done' : ''}"><div class="td-line">` +
+        (kind === 'snoozed' ? '' : check) +
+        `<button type="button" class="td-title" ${kind === 'open' ? `data-open="${t.id}" aria-expanded="${tdView.open === t.id}"` : 'tabindex="-1"'}>` +
+        `<span class="td-dot i${t.importance}" aria-hidden="true"></span>${escHTML(t.title)}</button>` +
+        (kind === 'open' ? tdChip(s) : '') +
+        (meta.length ? `<span class="td-meta">${escHTML(meta.join(' · '))}</span>` : '') +
+        (kind === 'snoozed' ? check : '') + `</div>` +
+        (kind === 'open' && tdView.open === t.id ? tdEditorHTML(t) : '') + `</li>`;
+    }
+    function renderTodo() {
+      tdView.day = todayISO();
+      const ranked = rankedTodos();
+      let h = tdView.toast ? `<p class="td-toast" role="status">${escHTML(tdView.toast)}</p>` : '';
+      if (!ranked.length) {
+        const waiting = todos.some(t => !t.doneAt);
+        h += `<section class="panel"><p class="td-empty">${waiting
+          ? 'Everything left is snoozed until later. Nothing to do right now.'
+          : 'Nothing here. Add the thing that’s on your mind — Backplan will keep the most important one on top.'}</p></section>`;
+      } else {
+        const { t, s } = ranked[0];
+        h += `<section class="hero td-hero"><p class="td-kicker">Do this next</p>` +
+          `<p class="td-hero-title">${escHTML(t.title)}</p>${tdChip(s)}` +
+          (t.due && s.key !== 'due' ? ` <span class="td-meta">${escHTML(dueText(t.due))}</span>` : '') +
+          `<div class="td-hero-actions"><button type="button" class="btn done" data-done="${t.id}">Done ✓</button>` +
+          `<button type="button" class="btn" data-snooze="${t.id}">Not today</button>` +
+          `<button type="button" class="btn ghost" data-open="${t.id}" aria-expanded="${tdView.open === t.id}">Edit</button></div>` +
+          (tdView.open === t.id ? tdEditorHTML(t) : '') + `</section>`;
+        if (ranked.length > 1) {
+          h += `<h2>Then</h2><section class="panel"><ul class="td-list">` +
+            ranked.slice(1).map(r => tdRowHTML(r.t, r.s, 'open')).join('') + `</ul></section>`;
+        }
+      }
+      const snoozed = todos.filter(t => !t.doneAt && todoSnoozed(t));
+      if (snoozed.length) {
+        h += `<details class="td-more" data-more="snoozed"${tdView.more.snoozed ? ' open' : ''}><summary>Snoozed (${snoozed.length})</summary>` +
+          `<section class="panel"><ul class="td-list">${snoozed.map(t => tdRowHTML(t, null, 'snoozed')).join('')}</ul></section></details>`;
+      }
+      const done = todos.filter(t => t.doneAt).sort((a, b) => b.doneAt.localeCompare(a.doneAt));
+      if (done.length) {
+        h += `<details class="td-more" data-more="done"${tdView.more.done ? ' open' : ''}><summary>Done (${done.length})</summary>` +
+          `<section class="panel"><ul class="td-list">${done.slice(0, 30).map(t => tdRowHTML(t, null, 'done')).join('')}</ul></section></details>`;
+      }
+      $tdRoot.innerHTML = h;
+      if (appMode === 'todo') document.title = 'To-do — Backplan';
+    }
+    function tdToast(msg) {
+      tdView.toast = msg;
+      clearTimeout(tdView.toastTimer);
+      tdView.toastTimer = setTimeout(() => {
+        tdView.toast = null;
+        const toast = $tdRoot.querySelector('.td-toast');
+        if (toast) toast.remove();
+      }, 3500);
+    }
+    $tdAdd.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = $tdInput.value.trim();
+      if (!title) return;
+      todos.push({ id: newId(), title, importance: 1, due: null, quick: false,
+        createdAt: new Date().toISOString(), doneAt: null, snoozedUntil: null });
+      persistTodos();
+      $tdInput.value = '';
+      renderTodo();
+      $tdInput.focus();
+    });
+    $tdRoot.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const d = b.dataset;
+      const find = id => todos.find(t => t.id === id);
+      if (d.open) { tdView.open = tdView.open === d.open ? null : d.open; renderTodo(); return; }
+      if (d.done) {
+        const t = find(d.done); if (!t) return;
+        t.doneAt = new Date().toISOString();
+        if (tdView.open === t.id) tdView.open = null;
+        persistTodos();
+        const next = rankedTodos()[0];
+        tdToast(next ? `Nice. Next up: ${next.t.title}` : 'Nice. That’s everything for now.');
+        renderTodo();
+        return;
+      }
+      if (d.undone) { const t = find(d.undone); if (t) { t.doneAt = null; persistTodos(); renderTodo(); } return; }
+      if (d.snooze) {
+        const t = find(d.snooze); if (!t) return;
+        t.snoozedUntil = isoPlus(1);
+        if (tdView.open === t.id) tdView.open = null;
+        persistTodos(); renderTodo();
+        return;
+      }
+      if (d.unsnooze) { const t = find(d.unsnooze); if (t) { t.snoozedUntil = null; persistTodos(); renderTodo(); } return; }
+      if (d.delete) {
+        todos = todos.filter(t => t.id !== d.delete);
+        tdView.open = null;
+        persistTodos(); renderTodo();
+        return;
+      }
+      const t = find(d.id || d.quick);
+      if (!t) return;
+      if (d.imp !== undefined) t.importance = Number(d.imp);
+      else if (d.due !== undefined) t.due = d.due || null;
+      else if (d.quick) t.quick = !t.quick;
+      else return;
+      persistTodos(); renderTodo();
+    });
+    $tdRoot.addEventListener('input', (e) => {
+      const id = e.target.dataset.tdTitle;
+      const t = id && todos.find(x => x.id === id);
+      if (t && e.target.value.trim()) { t.title = e.target.value; persistTodos(); }
+    });
+    $tdRoot.addEventListener('change', (e) => {
+      const el = e.target;
+      if (el.dataset.dueDate) {
+        const t = todos.find(x => x.id === el.dataset.dueDate);
+        if (t) { t.due = validISO(el.value) ? el.value : null; persistTodos(); renderTodo(); }
+      } else if (el.dataset.tdTitle) {
+        renderTodo();   // re-rank and refresh the hero after a rename (or restore an emptied title)
+      }
+    });
+    // <details> toggle doesn't bubble; capture it so the open state survives re-renders.
+    $tdRoot.addEventListener('toggle', (e) => {
+      const k = e.target.dataset && e.target.dataset.more;
+      if (k) tdView.more[k] = e.target.open;
+    }, true);
+
+    // Periodic refresh for both tools: only when something actually changed
+    // (a run went stale, the day rolled over), so it never steals focus mid-edit.
+    $tabLists.addEventListener('click', () => setAppMode('lists'));
+    $tabTodo.addEventListener('click', () => setAppMode('todo'));
+
+    function toolsTick() {
+      if (appMode === 'lists') { if (clExpireAll() && !clView.editing) renderLists(); }
+      else if (appMode === 'todo') { if (tdView.day !== todayISO()) renderTodo(); }
+    }
+
     // ── Init
     function init() {
+      loadChecklists();
+      loadTodos();
       loadDay();
       dayLoaded = true;
       const saved = loadLast();
@@ -7319,7 +7985,7 @@
       setAppMode(skin === 'now' ? 'now' : savedMode);
 
       // keep the "now" marker fresh
-      setInterval(() => { if (appMode === 'day') drawDay(); else compute(); }, 30000);
+      setInterval(() => { if (appMode === 'day') drawDay(); else compute(); toolsTick(); }, 30000);
       // Positional-only; keeps the fill and marker moving between full recomputes.
       setInterval(() => { checkDates(); tickTimeline(); renderBridgeLive(); tickArm(); renderTrackLive(); tickNow(); }, 1000);
       // A backgrounded tab's timers are throttled to a crawl; catch up on the
@@ -7328,6 +7994,7 @@
         if (document.hidden) return;
         checkDates();
         if (appMode === 'day') drawDay(); else compute();
+        toolsTick();
       });
     }
     init();

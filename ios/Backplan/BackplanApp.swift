@@ -5,6 +5,8 @@ import UIKit
 struct BackplanApp: App {
     @State private var store: PlanStore
     @State private var timer: TimerController
+    @State private var checklists = ChecklistStore()
+    @State private var todos = TodoStore()
     /// `backplan://` links and the wake-up sheet they (and the moon button) open.
     @State private var router = DeepLinkRouter()
     @Environment(\.scenePhase) private var scenePhase
@@ -54,6 +56,8 @@ struct BackplanApp: App {
                 .environment(store)
                 .environment(timer)
                 .environment(router)
+                .environment(checklists)
+                .environment(todos)
                 .onOpenURL { router.handle($0, armedIsDay: timer.armedIsDay) }
                 .sheet(isPresented: Binding(get: { router.showSleep }, set: { router.showSleep = $0 })) {
                     SleepSheet()
@@ -71,6 +75,8 @@ struct BackplanApp: App {
                         // Back from overnight: "tomorrow" may now be today.
                         store.normalizeDates(hold: timer.dateHold)
                         timer.syncLiveActivity()
+                        checklists.resetStale()
+                        todos.refresh()
                     }
                 }
                 // Midnight (or a clock / time-zone change) while the app is open.

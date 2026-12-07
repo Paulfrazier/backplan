@@ -451,6 +451,31 @@ no-backend / client-only solutions where possible.
     landscape/long-press are unverified (simulator can't tap, lock or rotate).
   - Product calls left open: Tonight ignores the armed-plan date hold; "Start
     school morning" arms whatever the morning plan is.
+- [x] **ADHD tools: Checklists + To-do (`adhd-tools` branch, Dec 2026)** — first
+  step from "backwards planner" toward an ADHD app. Two new top-level tabs in
+  every skin: Simple is now Plan · Checklists · To-do; Classic adds them after
+  Day; Now has five tabs. Web + iOS. Hand-mirrored (web `todoScore` ↔
+  `TodoRanker.swift`, starters, 3h rule) — keep in sync.
+  - **Checklists** — reusable routines cleared each time (starters: Leaving the
+    house, Gym, Before bed, Overnight trip). Ticked items sink with the time
+    ticked, so what's left is on top; "All clear ✓ · Cleared at 8:42 AM" is the
+    answer to "did I lock the door?". A run older than 3h starts fresh. Counted
+    once per run (`run.clearedAt`). Edit: rename, emoji, add/remove/reorder.
+    `backplan:checklists` / UserDefaults `backplan.checklists`.
+  - **To-do** — one list, the top item shown as **Do this next** (Done ✓ / Not
+    today). Score = importance (0/20/50) + due (overdue 60+5/day cap 80, today
+    50, tomorrow 30, ≤3d 20, ≤7d 10) + waiting (2/day cap 20, so nothing rots)
+    + quick win 5; the reason chip is the biggest part. Snoozed and Done
+    collapse below; done items older than 60 days are dropped.
+    `backplan:todos` / `backplan.todos`.
+  - Verified: web flows driven headless (tick/clear/re-tick/stale, edit, rank,
+    done/snooze, editor), web and Swift rankers give identical scores on the
+    same cases; iOS builds; iOS tabs screenshotted. Open: on-device taps of the
+    iOS run screen / editor (simulator can't tap), emoji showed as "?" in the
+    newest simulator runtime.
+  - Next ideas: link a Plan step to a checklist ("Out the door" opens Leaving
+    the house); a to-do can become a Day block; checklist reminders/widget;
+    "Do this next" widget; body-doubling focus timer on the hero to-do.
 
 ## Backlog
 
