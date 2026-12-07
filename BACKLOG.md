@@ -5,6 +5,23 @@ Roadmap for features beyond the MVP. Backplan is a single-file static app
 no-backend / client-only solutions where possible.
 
 ## Done
+- [x] **How long a checklist takes, and checklists in the Day** — web + iOS.
+  Paul (Dec 7): "did you not build in how long a task takes … item is fine i
+  guess, i def want ability to just set a time for whole list even if items
+  don't have detail … since some might be super quick but to be able to budget
+  time, want to be able to add repeat checklists to day plan."
+  - **Durations.** Optional minutes per item (`item.minutes`) and for the whole
+    list (`checklist.minutes`, "Takes about … min"). The list's own number wins;
+    otherwise items add up. Card "8 items · ~10 min"; run header "~7 min left"
+    (list number: its unticked *share*; items: unticked items' sum). Mirrored
+    web `clMinutes`/`clMinutesLeft` ↔ iOS `Checklist.totalMinutes`/`minutesLeft`.
+  - **Plan steps.** Linking a list sets the step to its total; if they drift
+    apart the chip offers "Use 10 min" (never forced).
+  - **Day.** Every checklist is a tray chip; the block is as long as the list (5
+    min if untimed), carries `checklist` (web block / iOS `DayBlock.checklist`,
+    `TrayItem.checklist`, payload `bp.cl.<id>`), shows "☑ 2/8 →" to open it
+    (back button "← Back to your day") and "Use ~10 min" on drift.
+  - Verified: web headless; iOS self-check 168/168.
 - [x] **Checklists ↔ plans, and a time for a list** — web + iOS. Paul (Dec 7):
   "lets also explore linking routine lists to plans and setting an optional
   time for lists."

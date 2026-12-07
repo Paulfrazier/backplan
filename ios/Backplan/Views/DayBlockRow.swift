@@ -4,6 +4,8 @@ import SwiftUI
 /// it has one), then the block card. One List row, so the leg moves with it.
 struct DayBlockRow: View {
     @Environment(PlanStore.self) private var store
+    @Environment(ChecklistStore.self) private var checklists
+    @AppStorage("backplan.mode") private var mode = "day"
     @Binding var block: DayBlock
     let item: DayItem
     let gap: DayGap?
@@ -91,6 +93,7 @@ struct DayBlockRow: View {
                 placeMenu
             }
             pinControls
+            if let lid = block.checklist, let list = checklists.list(lid) { checklistControls(list) }
             Button(action: onMakePlan) {
                 Label("Make it a plan", systemImage: "pencil")
                     .font(.footnote.weight(.bold))
@@ -134,6 +137,38 @@ struct DayBlockRow: View {
             }
             pinControls
             if let bridge = item.comp?.bridge { bridgeButton(bridge) }
+        }
+    }
+
+    /// A block budgeting time for a checklist: open it, and offer to match
+    /// its length. KEEP IN SYNC with the web dayChecklistHTML.
+    private func checklistControls(_ list: Checklist) -> some View {
+        let n = list.items.count
+        let status = list.isComplete ? "all clear ✓" : list.run != nil ? "\(list.checkedCount)/\(n)" : "\(n) item\(n == 1 ? "" : "s")"
+        return HStack(spacing: 8) {
+            Button {
+                checklists.open(list.id, from: "day")
+                mode = "lists"
+            } label: {
+                Label("\(status)", systemImage: "checklist")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(.bpPurpleElectric)
+                    .chip(fill: Color(hex: 0xF3EEFC))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open \(list.name), \(status)")
+            if list.totalMinutes > 0, block.minutes != list.totalMinutes {
+                Button {
+                    block.duration = Double(list.totalMinutes)
+                    block.unit = .min
+                } label: {
+                    Text("Use ~\(Fmt.duration(list.totalMinutes))")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(.bpPurpleElectric)
+                        .chip(fill: .bpCard)
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 

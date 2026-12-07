@@ -2132,6 +2132,8 @@
       align-self: flex-start; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
       color: #fff; background: var(--purple-electric); border-radius: 6px; padding: 2px 6px;
     }
+    .cl-min-in { flex: 0 0 64px; width: 64px; text-align: center; }
+    .cl-mins { margin-left: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
     .cl-due { font-size: 13px; font-weight: 600; color: var(--purple); }
     p.cl-due { margin: 4px 0 0; }
     .cl-at-row label { font-size: 13px; font-weight: 600; }
@@ -3637,21 +3639,43 @@
       const c = checklists.find(x => x.id === step.checklist);
       if (!c) return '';
       const n = c.items.length, done = clDoneCount(c);
-      const st = clComplete(c) ? 'all clear ✓' : c.run ? `${done}/${n}` : `${n} item${n === 1 ? '' : 's'}`;
+      const total = clMinutes(c);
+      const st = (clComplete(c) ? 'all clear ✓' : c.run ? `${done}/${n}` : `${n} item${n === 1 ? '' : 's'}`) +
+        (total ? ` · ~${fmtDuration(total)}` : '');
+      // The list says how long it takes; when the step says otherwise, offer
+      // (never force) to match it.
+      const fix = total && stepMinutes(step) !== total
+        ? `<button type="button" class="btn ghost" data-cl-fit="${total}" title="Make this step as long as the checklist">Use ${escapeAttr(fmtDuration(total))}</button>` : '';
       return `<div class="step-cl"><button type="button" class="step-cl-open" data-cl-open="${escapeAttr(c.id)}">` +
-        `☑ ${escapeAttr(c.glyph)} ${escapeAttr(c.name)} <span class="step-cl-st">· ${escapeAttr(st)}</span> →</button></div>`;
+        `☑ ${escapeAttr(c.glyph)} ${escapeAttr(c.name)} <span class="step-cl-st">· ${escapeAttr(st)}</span> →</button>${fix}</div>`;
+    }
+    function setStepMinutes(step, mins) {
+      if (step.travel) step.travel.manual = true;   // a hand-set length; refreshes keep it
+      if (mins % 60 === 0 && mins >= 60) { step.duration = mins / 60; step.unit = 'hr'; }
+      else { step.duration = mins; step.unit = 'min'; }
     }
     $stepsEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-cl-pick],[data-cl-choose],[data-cl-cancel],[data-cl-open]');
+      const btn = e.target.closest('[data-cl-pick],[data-cl-choose],[data-cl-cancel],[data-cl-open],[data-cl-fit]');
       if (!btn) return;
       const row = btn.closest('.step');
       const step = row && state.steps.find(s => s.id === row.dataset.id);
       if (!step) return;
       if (btn.dataset.clOpen !== undefined) { openChecklist(btn.dataset.clOpen, 'plan'); return; }
+      if (btn.dataset.clFit !== undefined) {
+        setStepMinutes(step, Number(btn.dataset.clFit));
+        persistLast();
+        renderSteps();
+        return;
+      }
       if (btn.dataset.clPick !== undefined) clPickFor = clPickFor === step.id ? null : step.id;
       else if (btn.dataset.clCancel !== undefined) clPickFor = null;
       else {
-        if (btn.dataset.clChoose) step.checklist = btn.dataset.clChoose; else delete step.checklist;
+        if (btn.dataset.clChoose) {
+          step.checklist = btn.dataset.clChoose;
+          // Linking a list that knows how long it takes sets the step to that.
+          const c = checklists.find(x => x.id === step.checklist);
+          if (c && clMinutes(c)) setStepMinutes(step, clMinutes(c));
+        } else delete step.checklist;
         clPickFor = null;
         persistLast();
       }
@@ -6355,6 +6379,8 @@
         // Name of the saved template this block follows. Its steps are kept in
         // sync by refreshLinkedBlocks; if the template goes, the snapshot stays.
         link: typeof b.link === 'string' && b.link ? b.link : null,
+        // A routine checklist this block budgets time for (its id).
+        checklist: typeof b.checklist === 'string' && b.checklist ? b.checklist : null,
       };
     }
 
@@ -6609,6 +6635,7 @@
             </div>
             ${pin}
             <select class="d-place" aria-label="Where it happens"${places.length ? '' : ' disabled'}>${placeOpts}</select>
+            ${dayChecklistHTML(b)}
             <button type="button" class="d-toplan" data-action="toplan" title="Break this block into steps in Plan — the block stays linked">✎ Make it a plan</button>
           </div>
         </div>`}`;
@@ -6622,6 +6649,19 @@
         ? 'Tip: give a block a place and the travel time from the previous place (or home) fills itself in.'
         : 'Tip: save home and a few spots under Plan → Places, then give blocks a place — travel time between them fills itself in.';
       dayRenderedSig = m.sig;
+    }
+
+    // A block that budgets time for a checklist: open it (with progress), and
+    // offer to match the list's length when they differ.
+    function dayChecklistHTML(b) {
+      const c = b.checklist && checklists.find(x => x.id === b.checklist);
+      if (!c) return '';
+      const n = c.items.length, done = clDoneCount(c);
+      const st = clComplete(c) ? 'all clear ✓' : c.run ? `${done}/${n}` : `${n} item${n === 1 ? '' : 's'}`;
+      const total = clMinutes(c);
+      const mins = stepMinutes({ duration: b.duration, unit: b.unit });
+      return `<button type="button" class="d-edit" data-action="checklist" title="Open this checklist">☑ ${escapeAttr(st)} →</button>` +
+        (total && total !== mins ? `<button type="button" class="d-toplan" data-action="clfit">Use ~${escapeAttr(fmtDuration(total))}</button>` : '');
     }
 
     // Which plan-blocks have their steps showing. Not persisted, like travelOpen.
@@ -6809,6 +6849,13 @@
         const total = (t.steps || []).map(normalizeStep).reduce((a, s) => a + stepMinutes(s), 0);
         items.push({ kind: 'tpl', glyph: '📋', label: t.name, dur: fmtDuration(total), block: { name: t.name, steps: t.steps || [], link: t.name } });
       });
+      // Routine checklists come in as a block as long as the list takes, so
+      // "Leaving the house" gets its 10 minutes budgeted. 5 min if untimed.
+      checklists.forEach(c => {
+        const mins = clMinutes(c) || 5;
+        items.push({ kind: 'cl', glyph: c.glyph, label: c.name, dur: (clMinutes(c) ? '~' : '') + fmtDuration(mins),
+          block: { name: c.name, duration: mins, unit: 'min', checklist: c.id } });
+      });
       return items;
     }
     let trayCache = [];
@@ -6897,6 +6944,14 @@
       } else if (action === 'edit') {
         openBlockInPlan(b.id);
         return;
+      } else if (action === 'checklist') {
+        openChecklist(b.checklist, 'day');
+        return;
+      } else if (action === 'clfit') {
+        const c = checklists.find(x => x.id === b.checklist);
+        if (!c) return;
+        b.duration = clMinutes(c); b.unit = 'min';
+        dayRenderedSig = null;   // the duration field is static HTML
       } else if (action === 'toplan') {
         blockToPlan(b.id);
         return;
@@ -7668,13 +7723,18 @@
     function validStamp(s) { return typeof s === 'string' && !Number.isNaN(Date.parse(s)); }
     function makeChecklist(glyph, name, texts) {
       return { id: newId(), name, glyph, items: texts.map(text => ({ id: newId(), text })),
-        run: null, lastCleared: null, timesCleared: 0, at: null };
+        run: null, lastCleared: null, timesCleared: 0, at: null, minutes: null };
     }
     function normalizeChecklist(c) {
       if (!c || typeof c !== 'object') return null;
       const items = (Array.isArray(c.items) ? c.items : [])
         .filter(i => i && typeof i.text === 'string' && i.text.trim())
-        .map(i => ({ id: i.id || newId(), text: i.text }));
+        .map(i => {
+          const it = { id: i.id || newId(), text: i.text };
+          // Optional: how long this item takes, in whole minutes.
+          if (Number.isFinite(i.minutes) && i.minutes > 0) it.minutes = Math.min(Math.round(i.minutes), 600);
+          return it;
+        });
       let run = null;
       if (c.run && validStamp(c.run.startedAt)) {
         const checked = {};
@@ -7685,7 +7745,10 @@
         lastCleared: validStamp(c.lastCleared) ? c.lastCleared : null,
         timesCleared: Number.isFinite(c.timesCleared) ? c.timesCleared : 0,
         // Optional time of day it's for ("8:15" for Leaving the house).
-        at: typeof c.at === 'string' && /^\d{2}:\d{2}$/.test(c.at) ? c.at : null };
+        at: typeof c.at === 'string' && /^\d{2}:\d{2}$/.test(c.at) ? c.at : null,
+        // How long the whole list takes, in minutes, when you'd rather not time
+        // each item. Wins over the items' sum.
+        minutes: Number.isFinite(c.minutes) && c.minutes > 0 ? Math.min(Math.round(c.minutes), 1440) : null };
     }
     let checklists = [];
     function loadChecklists() {
@@ -7724,6 +7787,21 @@
     }
     function shortDay(d) {
       return d.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + d.getDate();
+    }
+    // How long a list takes: the sum of its items' minutes (items without one
+    // count 0). `left` is what's still unticked in the current run.
+    // The list's own number wins; otherwise the items' minutes add up.
+    // KEEP IN SYNC with iOS Checklist.totalMinutes / minutesLeft.
+    function clItemMinutes(c) { return c.items.reduce((a, i) => a + (i.minutes || 0), 0); }
+    function clMinutes(c) { return c.minutes || clItemMinutes(c); }
+    function clMinutesLeft(c) {
+      const checked = c.run ? c.run.checked : {};
+      if (c.minutes) {
+        // One number for the list: what's left is its share of unticked items.
+        const n = c.items.length;
+        return n ? Math.round(c.minutes * c.items.filter(i => !checked[i.id]).length / n) : c.minutes;
+      }
+      return c.items.reduce((a, i) => a + (checked[i.id] ? 0 : (i.minutes || 0)), 0);
     }
     function clStatus(c) {
       if (c.run && !clComplete(c)) return { cls: 'in-run', text: `${clDoneCount(c)} of ${c.items.length} done` };
@@ -7779,7 +7857,7 @@
           `<span class="cl-glyph" aria-hidden="true">${escHTML(c.glyph)}</span>` +
           `<span class="cl-name">${escHTML(c.name)}</span>` +
           (w ? `<span class="cl-due">${escHTML(clWhenText(w))}</span>` : '') +
-          `<span class="cl-status">${n} item${n === 1 ? '' : 's'} · ${escHTML(st.text)}</span></button>`;
+          `<span class="cl-status">${n} item${n === 1 ? '' : 's'}${clMinutes(c) ? ` · ~${fmtDuration(clMinutes(c))}` : ''} · ${escHTML(st.text)}</span></button>`;
       }).join('');
       return `<div class="cl-grid">${cards}<button type="button" class="cl-card new" data-new="1">+ New checklist</button></div>`;
     }
@@ -7794,6 +7872,8 @@
     function clBackHTML() {
       return clView.from === 'plan'
         ? '<button type="button" class="cl-back" data-back-plan="1">← Back to plan</button>'
+        : clView.from === 'day'
+        ? '<button type="button" class="cl-back" data-back-day="1">← Back to your day</button>'
         : '<button type="button" class="cl-back" data-back="1">← All checklists</button>';
     }
     function clRunHTML(c) {
@@ -7805,7 +7885,8 @@
       const ticked = c.items.filter(i => checked[i.id]).sort((a, b) => checked[a.id].localeCompare(checked[b.id]));
       const item = (i, on) => `<li><button type="button" class="cl-item${on ? ' done' : ''}" data-tick="${i.id}" aria-pressed="${on}">` +
         `<span class="cl-box" aria-hidden="true">${on ? '✓' : ''}</span><span class="cl-text">${escHTML(i.text)}</span>` +
-        (on ? `<span class="cl-when">${fmtTime(new Date(checked[i.id]))}</span>` : '') + `</button></li>`;
+        (on ? `<span class="cl-when">${fmtTime(new Date(checked[i.id]))}</span>`
+            : i.minutes ? `<span class="cl-mins">${fmtDuration(i.minutes)}</span>` : '') + `</button></li>`;
       const clear = clComplete(c) && c.run.clearedAt
         ? `<div class="cl-clear" role="status"><b>All clear ✓</b>Cleared at ${fmtTime(new Date(c.run.clearedAt))}</div>` : '';
       const w = clWhen(c);
@@ -7813,7 +7894,8 @@
         `<section class="hero"><div class="cl-head"><span class="cl-glyph" aria-hidden="true">${escHTML(c.glyph)}</span>` +
         `<h3 class="cl-title">${escHTML(c.name)}</h3></div>` +
         (w ? `<p class="cl-due">${escHTML(clWhenText(w))}</p>` : '') +
-        `<div class="cl-progress"><div class="cl-count" aria-live="polite">${n ? `${done} of ${n} done` : 'No items yet'}</div>` +
+        `<div class="cl-progress"><div class="cl-count" aria-live="polite">${n ? `${done} of ${n} done` : 'No items yet'}` +
+        (clMinutes(c) ? ` · ${c.run && !clComplete(c) ? `~${fmtDuration(clMinutesLeft(c))} left` : `~${fmtDuration(clMinutes(c))}`}` : '') + `</div>` +
         `<div class="cl-bar"><span style="width:${n ? Math.round(done / n * 100) : 0}%"></span></div></div>${clear}</section>` +
         (n ? `<ul class="cl-items">${open.map(i => item(i, false)).join('')}${ticked.map(i => item(i, true)).join('')}</ul>`
            : `<p class="td-empty">Nothing on this list yet. Tap Edit to add what you always need.</p>`) +
@@ -7824,6 +7906,8 @@
       const last = c.items.length - 1;
       const rows = c.items.map((i, k) => `<li class="cl-edit-row">` +
         `<input type="text" value="${escHTML(i.text)}" data-item-text="${i.id}" aria-label="Item ${k + 1}" maxlength="120" />` +
+        `<input type="number" class="cl-min-in" min="0" max="600" step="1" inputmode="numeric" placeholder="min" ` +
+        `value="${i.minutes || ''}" data-item-min="${i.id}" aria-label="Minutes for ${escHTML(i.text)}" />` +
         `<button type="button" class="icon-btn" data-up="${i.id}" aria-label="Move up"${k === 0 ? ' disabled' : ''}>↑</button>` +
         `<button type="button" class="icon-btn" data-down="${i.id}" aria-label="Move down"${k === last ? ' disabled' : ''}>↓</button>` +
         `<button type="button" class="icon-btn danger" data-del="${i.id}" aria-label="Remove ${escHTML(i.text)}">✕</button></li>`).join('');
@@ -7831,6 +7915,9 @@
         `<section class="panel"><div class="cl-edit-row">` +
         `<input type="text" class="cl-glyph-in" value="${escHTML(c.glyph)}" data-glyph="1" aria-label="Emoji" maxlength="8" />` +
         `<input type="text" value="${escHTML(c.name)}" data-name="1" aria-label="Checklist name" maxlength="60" /></div>` +
+        `<div class="cl-edit-row cl-at-row"><label for="cl-min">Takes about <span class="cl-opt">(minutes, whole list)</span></label>` +
+        `<input type="number" id="cl-min" class="cl-min-in" min="0" max="1440" step="1" inputmode="numeric" ` +
+        `placeholder="${clItemMinutes(c) || 'min'}" value="${c.minutes || ''}" data-list-min="1" /></div>` +
         `<div class="cl-edit-row cl-at-row"><label for="cl-at">Time <span class="cl-opt">(optional, every day)</span></label>` +
         `<input type="time" id="cl-at" value="${c.at || ''}" data-at="1" />` +
         (c.at ? '<button type="button" class="btn ghost" data-clear-at="1">No time</button>' : '') + `</div>` +
@@ -7899,9 +7986,9 @@
         renderLists();
         return;
       }
-      if (d.backPlan) {
+      if (d.backPlan || d.backDay) {
         clView.id = null; clView.editing = false; clView.from = null;
-        setAppMode('plan');
+        setAppMode(d.backDay ? 'day' : 'plan');
         return;
       }
       if (d.clearAt && c) { c.at = null; persistChecklists(); renderLists(); return; }
@@ -7951,9 +8038,17 @@
       if (el.dataset.name !== undefined) c.name = el.value;
       else if (el.dataset.glyph !== undefined) c.glyph = el.value;
       else if (el.dataset.at !== undefined) c.at = /^\d{2}:\d{2}$/.test(el.value) ? el.value : null;
+      else if (el.dataset.listMin !== undefined) {
+        const m = Math.round(Number(el.value));
+        c.minutes = m > 0 ? Math.min(m, 1440) : null;
+      }
       else if (el.dataset.itemText) {
         const i = c.items.find(x => x.id === el.dataset.itemText);
         if (i) i.text = el.value;
+      } else if (el.dataset.itemMin) {
+        const i = c.items.find(x => x.id === el.dataset.itemMin);
+        const m = Math.round(Number(el.value));
+        if (i) { if (m > 0) i.minutes = Math.min(m, 600); else delete i.minutes; }
       } else return;
       persistChecklists();
     });

@@ -9,9 +9,9 @@ final class ChecklistStore {
         didSet { persist() }
     }
     /// Set from a Plan step's checklist chip; ChecklistsView opens it and
-    /// clears it. `fromPlan` puts "Back to plan" on the run screen.
+    /// clears it. `from` ("plan" / "day") puts a way back on the run screen.
     var openRequest: String?
-    var fromPlan = false
+    var from: String?
     /// What the reminders were last scheduled from, so ticking items doesn't
     /// reschedule them.
     @ObservationIgnored private var reminderSig = ""
@@ -62,9 +62,9 @@ final class ChecklistStore {
     }
 
     /// Open a list's run screen from a Plan step.
-    func open(_ id: String, fromPlan: Bool) {
+    func open(_ id: String, from: String?) {
         guard list(id) != nil else { return }
-        self.fromPlan = fromPlan
+        self.from = from
         openRequest = id
     }
 
@@ -110,6 +110,16 @@ final class ChecklistStore {
     func delete(_ id: String) { lists.removeAll { $0.id == id } }
 
     func rename(_ id: String, _ name: String) { if let i = index(id) { lists[i].name = name } }
+    func setMinutes(_ id: String, _ minutes: Int?) {
+        guard let i = index(id) else { return }
+        lists[i].minutes = minutes.flatMap { $0 > 0 ? min($0, 1440) : nil }
+    }
+
+    func setItemMinutes(_ itemID: String, in id: String, _ minutes: Int?) {
+        guard let i = index(id), let k = lists[i].items.firstIndex(where: { $0.id == itemID }) else { return }
+        lists[i].items[k].minutes = minutes.flatMap { $0 > 0 ? min($0, 600) : nil }
+    }
+
     func setGlyph(_ id: String, _ glyph: String) {
         guard let i = index(id) else { return }
         // One emoji: keep the first grapheme.

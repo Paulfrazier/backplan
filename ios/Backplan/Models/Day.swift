@@ -31,10 +31,12 @@ struct DayBlock: Codable, Identifiable, Hashable, Sendable {
     /// the plan's own start. Off = the plan's start (usually home).
     var bridge: Bool = true
     var link: UUID?
+    /// A routine checklist this block budgets time for (`Checklist.id`).
+    var checklist: String?
 
     init(id: UUID = UUID(), name: String = "", duration: Double = 30, unit: DurationUnit = .min,
          at: String? = nil, edge: PinEdge = .start, placeID: UUID? = nil, via: TravelMode = .drive,
-         steps: [Step]? = nil, bridge: Bool = true, link: UUID? = nil) {
+         steps: [Step]? = nil, bridge: Bool = true, link: UUID? = nil, checklist: String? = nil) {
         self.id = id
         self.name = name
         self.duration = duration
@@ -46,6 +48,7 @@ struct DayBlock: Codable, Identifiable, Hashable, Sendable {
         self.steps = steps
         self.bridge = bridge
         self.link = link
+        self.checklist = checklist
     }
 
     // Lenient: defaults don't make keys optional to the synthesized decoder,
@@ -63,6 +66,7 @@ struct DayBlock: Codable, Identifiable, Hashable, Sendable {
         steps = try c.decodeIfPresent([Step].self, forKey: .steps)
         bridge = try c.decodeIfPresent(Bool.self, forKey: .bridge) ?? true
         link = try c.decodeIfPresent(UUID.self, forKey: .link)
+        checklist = try c.decodeIfPresent(String.self, forKey: .checklist)
     }
 
     var isAnchor: Bool { at != nil }
@@ -141,6 +145,8 @@ enum TrayItem: Identifiable, Hashable {
     case template(UUID)
     /// An empty linked plan-block that opens straight into Plan.
     case newPlan
+    /// A routine checklist, as a block as long as the list takes.
+    case checklist(String)
 
     var id: String { payload }
 
@@ -152,6 +158,7 @@ enum TrayItem: Identifiable, Hashable {
         case .preset(let i): return "bp.preset.\(i)"
         case .template(let id): return "bp.tpl.\(id.uuidString)"
         case .newPlan: return "bp.newplan"
+        case .checklist(let id): return "bp.cl.\(id)"
         }
     }
 
@@ -163,6 +170,8 @@ enum TrayItem: Identifiable, Hashable {
         default:
             if payload.hasPrefix("bp.preset."), let i = Int(payload.dropFirst("bp.preset.".count)) {
                 self = .preset(i)
+            } else if payload.hasPrefix("bp.cl.") {
+                self = .checklist(String(payload.dropFirst("bp.cl.".count)))
             } else if payload.hasPrefix("bp.tpl."), let id = UUID(uuidString: String(payload.dropFirst("bp.tpl.".count))) {
                 self = .template(id)
             } else {

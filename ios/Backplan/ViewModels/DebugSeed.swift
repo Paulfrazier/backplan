@@ -464,6 +464,24 @@ extension DebugSeed {
             let ws = ChecklistWhen.make(list, plans: store, now: now)
             check("a plan step that runs it says where and when",
                   ws?.via == "School run" && ws?.text.hasPrefix("In School run · ") == true, ws?.text ?? "nil")
+
+            // How long a list takes: items add up; the list's own number wins.
+            var timed = Checklist(name: "Gym", glyph: "🏋️",
+                                  items: [ChecklistItem(text: "Shoes", minutes: 3), ChecklistItem(text: "Towel", minutes: 2),
+                                          ChecklistItem(text: "Lock")])
+            check("items' minutes add up", timed.totalMinutes == 5)
+            timed.run = ChecklistRun(startedAt: now, checked: [timed.items[0].id: now])
+            check("time left drops ticked items", timed.minutesLeft == 2)
+            timed.minutes = 12
+            check("the list's own minutes win", timed.totalMinutes == 12)
+            check("time left is the unticked share of the list's minutes", timed.minutesLeft == 8, "\(timed.minutesLeft)")
+            store.day = DayPlan(date: .today, blocks: [])
+            let bid = store.addChecklistBlock(timed)
+            let blk = store.day.blocks.first { $0.id == bid }
+            check("a checklist block is as long as the list", blk?.minutes == 12 && blk?.checklist == timed.id)
+            let rt = try? JSONDecoder().decode(DayBlock.self, from: JSONEncoder().encode(blk))
+            check("a checklist block survives a round trip", rt?.checklist == timed.id)
+            check("tray payload round-trips", TrayItem(payload: TrayItem.checklist(timed.id).payload) == .checklist(timed.id))
         }
         defaults.removePersistentDomain(forName: suite)
 

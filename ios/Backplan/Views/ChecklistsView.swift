@@ -65,7 +65,7 @@ struct ChecklistsView: View {
             store.openRequest = nil
             path = [id]
         }
-        .onChange(of: path) { _, p in if p.isEmpty { store.fromPlan = false } }
+        .onChange(of: path) { _, p in if p.isEmpty { store.from = nil } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { store.resetStale() }
         }
@@ -88,7 +88,8 @@ struct ChecklistsView: View {
                 if let when {
                     Text(when.text).font(.footnote.weight(.semibold)).foregroundStyle(.bpPurple)
                 }
-                Text("\(list.items.count) item\(list.items.count == 1 ? "" : "s")")
+                Text("\(list.items.count) item\(list.items.count == 1 ? "" : "s")"
+                     + (list.totalMinutes > 0 ? " · ~\(Fmt.duration(list.totalMinutes))" : ""))
                     .font(.footnote).foregroundStyle(.bpMuted)
                 Text(list.statusLine())
                     .font(.footnote.weight(.semibold))
@@ -189,17 +190,18 @@ struct ChecklistRunView: View {
         .background(.bpPaper)
         .navigationBarTitleDisplayMode(.inline)
         // Opened from a Plan step: the way back is to the plan, not the index.
-        .navigationBarBackButtonHidden(store.fromPlan)
+        .navigationBarBackButtonHidden(store.from != nil)
         .toolbar {
-            if store.fromPlan {
+            if let from = store.from {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        store.fromPlan = false
-                        mode = "plan"
+                        store.from = nil
+                        mode = from == "day" ? "day" : "plan"
                         simpleTab = "plan"
                         dismiss()
                     } label: {
-                        Label("Back to plan", systemImage: "chevron.left").labelStyle(.titleAndIcon)
+                        Label(from == "day" ? "Back to your day" : "Back to plan", systemImage: "chevron.left")
+                            .labelStyle(.titleAndIcon)
                     }
                     .font(.body.weight(.semibold))
                 }
@@ -236,7 +238,12 @@ struct ChecklistRunView: View {
                     .tint(list.isComplete ? .bpLime : .bpPurpleElectric)
                     .scaleEffect(x: 1, y: 2.2)
                     .padding(.vertical, 4)
-                Text(list.items.isEmpty ? "No items yet. Tap Edit to add some." : "\(list.checkedCount) of \(list.items.count) done")
+                Text(list.items.isEmpty ? "No items yet. Tap Edit to add some."
+                     : "\(list.checkedCount) of \(list.items.count) done"
+                       + (list.totalMinutes > 0
+                          ? " · ~" + Fmt.duration(list.run != nil && !list.isComplete ? list.minutesLeft : list.totalMinutes)
+                            + (list.run != nil && !list.isComplete ? " left" : "")
+                          : ""))
                     .font(.footnote.weight(.semibold)).foregroundStyle(.bpMuted)
             }
         }
@@ -295,6 +302,8 @@ struct ChecklistRunView: View {
                 if let at {
                     Text(Self.timeFmt.string(from: at))
                         .font(.footnote.monospacedDigit()).foregroundStyle(.bpMuted)
+                } else if let m = item.minutes {
+                    Text(Fmt.duration(m)).font(.footnote.monospacedDigit()).foregroundStyle(.bpMuted)
                 }
             }
             .padding(.horizontal, 14)
@@ -352,6 +361,16 @@ struct ChecklistRunView: View {
                     }), displayedComponents: .hourAndMinute)
                     .font(.body.weight(.semibold))
             }
+            Text("TAKES ABOUT").font(.caption.weight(.bold)).foregroundStyle(.bpMuted).padding(.top, 6)
+            HStack(spacing: 8) {
+                TextField(list.itemMinutes > 0 ? "\(list.itemMinutes)" : "0", value: Binding(
+                    get: { list.minutes }, set: { store.setMinutes(id, $0) }), format: .number)
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.center)
+                    .frame(width: 64, height: 44)
+                    .background(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.bpRule, lineWidth: 1.5))
+                Text("min for the whole list").font(.subheadline).foregroundStyle(.bpMuted)
+            }
             Text("ITEMS").font(.caption.weight(.bold)).foregroundStyle(.bpMuted).padding(.top, 6)
             ForEach(Array(list.items.enumerated()), id: \.element.id) { idx, item in
                 HStack(spacing: 8) {
@@ -361,6 +380,13 @@ struct ChecklistRunView: View {
                         .padding(.horizontal, 12)
                         .frame(height: 48)
                         .background(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.bpRule, lineWidth: 1.5))
+                    TextField("min", value: Binding(
+                        get: { item.minutes }, set: { store.setItemMinutes(item.id, in: id, $0) }), format: .number)
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.center)
+                        .frame(width: 48, height: 48)
+                        .background(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.bpRule, lineWidth: 1.5))
+                        .accessibilityLabel("Minutes for \(item.text)")
                     iconButton("chevron.up", enabled: idx > 0) { store.moveItem(item.id, by: -1, in: id) }
                     iconButton("chevron.down", enabled: idx < list.items.count - 1) { store.moveItem(item.id, by: 1, in: id) }
                     iconButton("trash", tint: .bpCoral) { store.deleteItem(item.id, in: id) }

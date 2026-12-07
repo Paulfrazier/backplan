@@ -4,6 +4,7 @@ import SwiftUI
 /// append it; long-press and drag it up to drop it between two blocks.
 struct DayTrayView: View {
     @Environment(PlanStore.self) private var store
+    @Environment(ChecklistStore.self) private var checklists
     /// Called with the new block's id after a tap-add, so the list can scroll to it.
     let onAdd: (UUID) -> Void
     /// The "New plan" chip: DayView makes the block and opens Plan.
@@ -26,6 +27,12 @@ struct DayTrayView: View {
                         chip(.preset(i), symbol: p.symbol, label: p.name,
                              detail: p.unit == .hr ? "\(p.duration.formatted())h" : "\(Int(p.duration))m",
                              fill: .bpLimeTint)
+                    }
+                    // Routine checklists, as long as the list takes (5 min if untimed).
+                    ForEach(checklists.lists) { l in
+                        chip(.checklist(l.id), symbol: "checklist", label: "\(l.glyph) \(l.name)",
+                             detail: l.totalMinutes > 0 ? "~\(Fmt.duration(l.totalMinutes))" : "5m",
+                             fill: Color(hex: 0xF3EEFC))
                     }
                     // Saved plans come in as linked plan-blocks.
                     ForEach(store.templates) { t in
@@ -50,7 +57,13 @@ struct DayTrayView: View {
 
     private func chip(_ item: TrayItem, symbol: String, label: String, detail: String? = nil, fill: Color) -> some View {
         Button {
-            if item == .newPlan { onNewPlan() } else if let id = store.addBlock(item) { onAdd(id) }
+            if item == .newPlan {
+                onNewPlan()
+            } else if case .checklist(let lid) = item, let l = checklists.list(lid) {
+                onAdd(store.addChecklistBlock(l))
+            } else if let id = store.addBlock(item) {
+                onAdd(id)
+            }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: symbol)

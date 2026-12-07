@@ -78,6 +78,9 @@ extension PlanStore {
         case .newPlan:
             // Not a plain add: it opens Plan. See `newPlanBlock`.
             return newPlanBlock(at: index)
+        case .checklist:
+            // Needs the list; see `addChecklistBlock`.
+            return nil
         }
         let at = min(max(index ?? day.blocks.count, 0), day.blocks.count)
         day.blocks.insert(block, at: at)
@@ -86,6 +89,16 @@ extension PlanStore {
             let start = dayResult().items[at].start
             day.blocks[at].at = DayPlanner.hhmm(DayPlanner.round5(start))
         }
+        return block.id
+    }
+
+    /// A routine checklist as a block as long as the list takes (5 min if
+    /// untimed). KEEP IN SYNC with the web tray's `cl` items.
+    @discardableResult
+    func addChecklistBlock(_ list: Checklist, at index: Int? = nil) -> UUID {
+        let block = DayBlock(name: list.name, duration: Double(list.totalMinutes > 0 ? list.totalMinutes : 5),
+                             unit: .min, checklist: list.id)
+        day.blocks.insert(block, at: min(max(index ?? day.blocks.count, 0), day.blocks.count))
         return block.id
     }
 

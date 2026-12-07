@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// when to leave. Port of the web Day view.
 struct DayView: View {
     @Environment(PlanStore.self) private var store
+    @Environment(ChecklistStore.self) private var checklists
     @AppStorage("backplan.mode") private var mode = "plan"
     @State private var editMode: EditMode = .inactive
     @State private var expanded: Set<UUID> = DayView.debugExpanded
@@ -148,6 +149,8 @@ struct DayView: View {
                     Task { @MainActor in
                         if item == .newPlan {
                             request(.newPlan(index))
+                        } else if case .checklist(let lid) = item, let l = checklists.list(lid) {
+                            scrollTarget = s.addChecklistBlock(l, at: index)
                         } else if let id = s.addBlock(item, at: index), item == .flex || item == .anchor {
                             scrollTarget = id
                         }

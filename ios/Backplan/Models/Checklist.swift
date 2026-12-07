@@ -13,6 +13,21 @@ struct Checklist: Codable, Identifiable, Equatable {
     /// Optional time of day it's for, "HH:mm" (Leaving the house at 8:15).
     /// Shows on the card, floats it to Up next, and fires a daily reminder.
     var at: String?
+    /// How long the whole list takes, when you'd rather not time each item.
+    /// Wins over the items' sum.
+    var minutes: Int?
+
+    /// KEEP IN SYNC with the web clItemMinutes / clMinutes / clMinutesLeft.
+    var itemMinutes: Int { items.reduce(0) { $0 + ($1.minutes ?? 0) } }
+    var totalMinutes: Int { minutes ?? itemMinutes }
+    var minutesLeft: Int {
+        let open = items.filter { run?.checked[$0.id] == nil }
+        if let minutes {
+            // One number for the list: what's left is its share of unticked items.
+            return items.isEmpty ? minutes : Int((Double(minutes) * Double(open.count) / Double(items.count)).rounded())
+        }
+        return open.reduce(0) { $0 + ($1.minutes ?? 0) }
+    }
 
     /// A run left alone this long is a new occasion.
     static let staleAfter: TimeInterval = 3 * 3600
@@ -54,6 +69,8 @@ struct Checklist: Codable, Identifiable, Equatable {
 struct ChecklistItem: Codable, Identifiable, Equatable {
     var id: String = UUID().uuidString
     var text: String
+    /// Optional: how long this item takes, in whole minutes.
+    var minutes: Int?
 }
 
 struct ChecklistRun: Codable, Equatable {

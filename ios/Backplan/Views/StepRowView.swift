@@ -114,7 +114,11 @@ struct StepRowView: View {
         return Menu {
             Section("Run a checklist at this step") {
                 ForEach(checklists.lists) { l in
-                    Button { step.checklist = l.id } label: {
+                    Button {
+                        step.checklist = l.id
+                        // A list that knows how long it takes sets the step to that.
+                        if l.totalMinutes > 0 { step.duration = Double(l.totalMinutes); step.unit = .min }
+                    } label: {
                         if l.id == step.checklist { Label("\(l.glyph) \(l.name)", systemImage: "checkmark") }
                         else { Text("\(l.glyph) \(l.name)") }
                     }
@@ -136,9 +140,26 @@ struct StepRowView: View {
 
     private func checklistChip(_ list: Checklist) -> some View {
         let n = list.items.count
-        let status = list.isComplete ? "all clear ✓" : list.run != nil ? "\(list.checkedCount)/\(n)" : "\(n) item\(n == 1 ? "" : "s")"
-        return Button {
-            checklists.open(list.id, fromPlan: true)
+        let status = (list.isComplete ? "all clear ✓" : list.run != nil ? "\(list.checkedCount)/\(n)" : "\(n) item\(n == 1 ? "" : "s")")
+            + (list.totalMinutes > 0 ? " · ~\(Fmt.duration(list.totalMinutes))" : "")
+        return HStack(spacing: 8) {
+            chipButton(list, status: status)
+            // Offer, never force, to match the list's length.
+            if list.totalMinutes > 0, step.minutes != list.totalMinutes {
+                Button("Use \(Fmt.duration(list.totalMinutes))") {
+                    step.duration = Double(list.totalMinutes)
+                    step.unit = .min
+                    if step.travel != nil { step.travel?.manual = true }
+                }
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.bordered)
+            }
+        }
+    }
+
+    private func chipButton(_ list: Checklist, status: String) -> some View {
+        Button {
+            checklists.open(list.id, from: "plan")
             mode = "lists"
             simpleTab = "lists"
         } label: {
