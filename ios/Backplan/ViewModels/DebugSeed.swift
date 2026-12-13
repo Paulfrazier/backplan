@@ -5,6 +5,8 @@ import Foundation
 /// injected touches, so every screen state has to be reachable from launch.
 ///   -BPDemo      reset to the climbing → pick-up scenario
 ///   -BPAddToDay  then run "Add to Day" and edit the plan (exercises the link)
+///   -BPDayText "climb 10-12"  fill the Day's box; -BPDayAdd "…" clears the Day
+///                and adds the line
 ///   -BPExpand    show every plan-block's steps
 ///   -BPTab day   open on a tab
 ///   -BPArmDay    start the Day countdown (BackplanApp)
@@ -39,6 +41,7 @@ enum DebugSeed {
         if args.contains("-BPKid") { defaults.set(true, forKey: "backplan.kidView") }
         if let i = args.firstIndex(of: "-BPTab"), args.indices.contains(i + 1) {
             defaults.set(args[i + 1], forKey: "backplan.mode")
+            defaults.set(args[i + 1], forKey: "backplan.simpleTab")
         }
         //   -BPSkin now|classic   pick the skin
         if let i = args.firstIndex(of: "-BPSkin"), args.indices.contains(i + 1) {
@@ -112,6 +115,10 @@ enum DebugSeed {
                 print("BPDEBUG bridge lightsOut=\(b.lightsOut) wake=\(b.wake) deadline=\(b.deadline) sleep=\(b.actualSleepMinutes)min")
             }
             fflush(stdout)
+        }
+        if let i = args.firstIndex(of: "-BPDayAdd"), args.indices.contains(i + 1) {
+            store.day = DayPlan()
+            store.addDayLine(DayLine.parse(args[i + 1]))
         }
         guard args.contains("-BPAddToDay") else { return }
         store.addPlanToDay(name: "Pick-up")
@@ -513,6 +520,56 @@ extension DebugSeed {
             check("store inputs reproduce the card",
                   SleepLeft.solve(sw.sleepLeftInputs, now: now).sleepMinutes == sw.sleepTrack(now: now)?.sleepMinutes)
             dw.removePersistentDomain(forName: suiteW)
+        }
+
+        // 5d. A typed line → the Day, and the to-scale bar. Same cases as the web.
+        do {
+            func read(_ s: String) -> String {
+                DayLine.parse(s).map { e in
+                    "\(e.name)|\(e.at.map { String(format: "%02d:%02d", $0 / 60, $0 % 60) } ?? "--")|\(e.edge.rawValue)|\(e.minutes)\(e.guessed ? "?" : "")"
+                }.joined(separator: ";")
+            }
+            for (line, want) in [
+                ("climbing 10-12, lunch 12:30 45m, pick up kids 3pm", "Climbing|10:00|start|120;Lunch|12:30|start|45;Pick up kids|15:00|start|15?"),
+                ("rock climbing 10 to 12 then lunch then picking up kids at 3", "Rock climbing|10:00|start|120;Lunch|--|start|30?;Picking up kids|15:00|start|15?"),
+                ("kids 3, dinner 7", "Kids|15:00|start|30?;Dinner|19:00|start|60?"),
+                ("gym 9-5pm", "Gym|09:00|start|480"), ("nap 10-2pm", "Nap|10:00|start|240"),
+                ("party 11-1am", "Party|23:00|start|120"), ("homework by 5 1h", "Homework|17:00|end|60"),
+                ("climb, 10-12", "Climb|10:00|start|120"), ("lunch 12", "Lunch|12:00|start|30?"),
+                ("dinner for 4 at 6:30", "Dinner for 4|18:30|start|60?"), ("buy 2 pizzas", "Buy 2 pizzas|--|start|30?"),
+                ("1.5h climb at 10", "Climb|10:00|start|90"), ("1h30 run", "Run|--|start|90"),
+                ("7-8 breakfast", "Breakfast|07:00|start|60"), ("movie 8pm for 2 hours", "Movie|20:00|start|120"),
+                ("shift 14-16:30", "Shift|14:00|start|150"), ("walk 1-2 hours", "Walk|--|start|120"),
+                ("lunch noon", "Lunch|12:00|start|30?"), ("read for half an hour", "Read|--|start|30"),
+                ("run 5 mile", "Run 5 mile|--|start|30?"), ("then, and ,", ""),
+                ("late show 10pm-midnight", "Late show|22:00|start|120"),
+                ("lunch at 12:30 for an hour and a half", "Lunch|12:30|start|90"),
+                ("work 99999999999999999999h", "Work|--|start|1440"),
+            ] {
+                check("day line: \(line)", read(line) == want, read(line))
+            }
+            let suiteD = "backplan.selfcheck.dayline"
+            let dd = UserDefaults(suiteName: suiteD)!
+            dd.removePersistentDomain(forName: suiteD)
+            let s = PlanStore(defaults: dd)
+            func order() -> String { s.day.blocks.map { $0.name + ($0.at ?? "") }.joined(separator: ",") }
+            check("a new day starts empty", s.day.blocks.isEmpty)
+            s.addDayLine(DayLine.parse("climbing 10-12, lunch 12:30 45m, pick up kids 3pm"))
+            s.addDayLine(DayLine.parse("dentist 2:45 1h, movie 9pm-11:30pm, stretch"))
+            check("typed things land in clock order",
+                  order() == "Climbing10:00,Lunch12:30,Dentist14:45,Pick up kids15:00,Movie21:00,Stretch", order())
+            let bar = DayBar(s.dayResult(), dayStart: s.day.effectiveDay())
+            check("the bar counts overlaps once",
+                  bar.taken == 405 && bar.free == 555 && bar.longest == 315 && bar.longestAt == 945 && bar.percent == 29 && bar.hi == 1440,
+                  "\(bar.taken) \(bar.free) \(bar.longest) \(bar.longestAt) \(bar.percent) \(bar.hi)")
+            // Travel: 15 min each way there and on to school.
+            let r = DayPlanner.compute(DayPlan(blocks: [
+                DayBlock(name: "Climb", duration: 2, unit: .hr, at: "10:00", placeID: DebugSeed.gym.id),
+                DayBlock(name: "Kids", duration: 15, unit: .min, at: "15:00", placeID: DebugSeed.school.id),
+            ]), places: [DebugSeed.home, DebugSeed.gym, DebugSeed.school]) { _, _, _ in .ok(15) }
+            let tb = DayBar(r, dayStart: Calendar.current.startOfDay(for: Date()))
+            check("the bar counts travel as taken", tb.taken == 165 && tb.travel == 30 && tb.free == 615, "\(tb.taken) \(tb.travel) \(tb.free)")
+            dd.removePersistentDomain(forName: suiteD)
         }
 
         // 5c. Day widget: the published snapshot reads the same as the solved Day.

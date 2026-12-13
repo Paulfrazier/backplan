@@ -197,7 +197,7 @@ struct ChecklistRunView: View {
                     Button {
                         store.from = nil
                         mode = from == "day" ? "day" : "plan"
-                        simpleTab = "plan"
+                        simpleTab = from == "day" ? "day" : "plan"
                         dismiss()
                     } label: {
                         Label(from == "day" ? "Back to your day" : "Back to plan", systemImage: "chevron.left")

@@ -102,6 +102,41 @@ extension PlanStore {
         return block.id
     }
 
+    /// Put a typed line on the day. Timed things land in clock order; untimed
+    /// ones stay next to their neighbour on the line. KEEP IN SYNC with the
+    /// web `addDayLine`.
+    func addDayLine(_ entries: [DayLine.Entry], now: Date = Date()) {
+        let made = entries.map(\.block)
+        func minuteOf(_ b: DayBlock) -> Int {
+            let p = (b.at ?? "00:00").split(separator: ":").compactMap { Int($0) }
+            let t = (p.first ?? 0) * 60 + (p.count > 1 ? p[1] : 0)
+            return b.edge == .end && !b.isPlan ? t - b.minutes : t
+        }
+        var d = day
+        let dayStart = d.effectiveDay(now: now)
+        for b in made where b.isAnchor {
+            let t = minuteOf(b)
+            let items = DayPlanner.compute(d, places: places, now: now) { mode, from, to in
+                dayLegs[DayPlanner.legKey(mode, from, to)].map { .ok($0.minutes) } ?? .loading
+            }.items
+            var idx = items.firstIndex { DayBar.minute($0.start, dayStart: dayStart) >= t } ?? d.blocks.count
+            // Never ahead of something pinned earlier.
+            for (i, x) in d.blocks.enumerated() where x.isAnchor && minuteOf(x) < t { idx = max(idx, i + 1) }
+            d.blocks.insert(b, at: idx)
+        }
+        for (i, b) in made.enumerated() where !b.isAnchor {
+            func place(_ id: UUID) -> Int? { d.blocks.firstIndex { $0.id == id } }
+            if i > 0, let before = place(made[i - 1].id) {
+                d.blocks.insert(b, at: before + 1)
+            } else if let next = made[(i + 1)...].first(where: \.isAnchor), let at = place(next.id) {
+                d.blocks.insert(b, at: at)
+            } else {
+                d.blocks.append(b)
+            }
+        }
+        day = d
+    }
+
     func togglePin(_ id: UUID) {
         guard let i = day.blocks.firstIndex(where: { $0.id == id }) else { return }
         if day.blocks[i].at != nil {

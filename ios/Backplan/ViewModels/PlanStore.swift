@@ -114,7 +114,7 @@ final class PlanStore {
         self.track = restored.track
         self.templates = PlanStore.load([Template].self, key: "backplan.templates", from: defaults) ?? []
         self.places = PlanStore.load([SavedPlace].self, key: "backplan.places", from: defaults) ?? []
-        self.day = PlanStore.load(DayPlan.self, key: "backplan.day", from: defaults) ?? .seed
+        self.day = PlanStore.load(DayPlan.self, key: "backplan.day", from: defaults) ?? DayPlan()
         let linked = defaults.string(forKey: "backplan.linked").flatMap(UUID.init(uuidString:))
         self.linkedTemplateID = templates.contains { $0.id == linked } ? linked : nil
         self.draft = PlanStore.load(Plan.self, key: "backplan.draft", from: defaults)

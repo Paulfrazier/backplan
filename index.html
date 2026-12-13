@@ -1610,24 +1610,87 @@
     /* Three tabs at 390px: the sub-labels would wrap to two lines. */
     body[data-skin="now"] .mode-tabs .tab-sub { display: none; }
 
+    /* ── Day: type a line, see the day fill up ── */
+    .dq { margin: 0 0 var(--s3); }
+    .dq-row { display: flex; gap: var(--s2); }
+    .dq-row input { flex: 1 1 auto; min-width: 0; font-size: 16px; }
+    .dq-row .btn { flex: 0 0 auto; }
+    .dq-preview { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--s2) 0 0; padding: 0; list-style: none; }
+    .dq-preview:empty { display: none; }
+    .dq-preview li {
+      font-size: 13px;
+      padding: 4px 10px;
+      border: var(--line-hair);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--muted);
+    }
+    .dq-preview b { color: var(--ink); }
+    .db-card { margin: 0 0 var(--s4); }
+    .db-heads { display: flex; justify-content: space-between; gap: var(--s3); font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 20px; }
+    .db-free { color: var(--lime-ink); text-align: right; }
+    .db-bar {
+      position: relative;
+      height: 56px;
+      margin: var(--s2) 0 0;
+      border: var(--line-strong);
+      border-radius: 10px;
+      background: #fff;
+      overflow: hidden;
+    }
+    .db-bar .off { position: absolute; top: 0; bottom: 0; background: #ece9f3; }
+    .db-seg {
+      position: absolute; top: 0; bottom: 0;
+      appearance: none; margin: 0; padding: 0 1px;
+      border: 0; border-left: 1.5px solid var(--ink); border-right: 1.5px solid var(--ink);
+      font: 700 11px/1.1 "Space Grotesk", sans-serif;
+      color: var(--ink);
+      overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .db-seg.travel { background: repeating-linear-gradient(45deg, #c9c5d3 0 4px, #f3f1f7 4px 8px); }
+    .db-seg.over { box-shadow: inset 0 0 0 3px var(--coral); }
+    .db-seg:focus-visible { outline: 3px solid var(--purple-electric); outline-offset: -4px; }
+    .db-now { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--coral); pointer-events: none; }
+    .db-ticks { position: relative; height: 18px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .db-ticks span { position: absolute; top: 2px; transform: translateX(-50%); }
+    .db-ticks span:first-child { transform: none; }
+    .db-ticks span.last { transform: translateX(-100%); }
+    .db-note { margin: var(--s1) 0 0; font-size: 14px; color: var(--muted); }
+    .db-foot { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-top: var(--s1); }
+    .db-link { appearance: none; border: 0; background: none; padding: 4px 0; font: inherit; font-size: 13px; font-weight: 600; color: var(--purple-electric); cursor: pointer; }
+    .db-link:hover { text-decoration: underline; }
+    .db-link:focus-visible { outline: 2px solid var(--purple-electric); outline-offset: 2px; }
+    .db-window { display: flex; align-items: center; gap: var(--s2); font-size: 14px; margin-top: var(--s1); }
+    .db-window[hidden], .db-link[hidden] { display: none; }
+    .db-window input { width: auto; padding: 6px 8px; font-size: 15px; }
+    .d-sum { display: none; }
+
     /* ── Simple ──
        The default skin: one plan, one screen. Ask the time, take the steps,
-       give the answer, start the countdown. Everything else (Day, Now, the
+       give the answer, start the countdown. Day is the same idea for a whole
+       day: the box, the bar, the list. Everything else (Now, the
        night pair, sleep tracking, travel, places, saved templates, Overview)
        is one "More options" tap away, never deleted. The same DOM as
        Classic, re-ordered and trimmed with CSS, so the two can't drift. */
     .only-simple { display: none; }
     body[data-skin="simple"] .only-simple { display: inline; }
     body[data-skin="simple"] .not-simple { display: none !important; }
-    body[data-skin="simple"] #tab-day,
     body[data-skin="simple"] #tab-now,
     body[data-skin="simple"] #plan-tabs,
     body[data-skin="simple"] #bridge,
     body[data-skin="simple"] #track,
-    body[data-skin="simple"] #link-banner,
+    body[data-skin="simple"] #mode-day .d-hero,
+    body[data-skin="simple"] #mode-day #arm,
+    body[data-skin="simple"] #d-tray,
+    body[data-skin="simple"] #d-hint,
+    body[data-skin="simple"] .d-place:disabled,
+    body[data-skin="simple"] .dblock .d-start,
+    body[data-skin="simple"] .dgroup:not(.open) .d-meta,
+    body[data-skin="simple"] .dgroup:not(.open) .d-steps,
     body[data-skin="simple"] #night-divider,
     body[data-skin="simple"] #night-row,
-    body[data-skin="simple"] .view-toggle,
+    body[data-skin="simple"] .view-toggle:not(.day-date),
     body[data-skin="simple"] #add-travel,
     body[data-skin="simple"] #send-to-day,
     body[data-skin="simple"] #places-h2,
@@ -1635,6 +1698,30 @@
     body[data-skin="simple"] #your-templates,
     /* A step that already travels keeps its toggle, so it can be switched off. */
     body[data-skin="simple"] .step .travel-toggle:not(.on) { display: none !important; }
+    /* Day rows: one line each, colour-matched to the bar; tap for the controls. */
+    body[data-skin="simple"] .dblock {
+      grid-template-areas: "handle name x" "handle sum sum" "handle meta meta";
+      grid-template-columns: auto minmax(0, 1fr) 28px;
+      gap: 4px 10px;
+      background: #fff;
+      box-shadow: inset 7px 0 0 var(--c, var(--rule));
+    }
+    body[data-skin="simple"] .dblock .d-name { color: var(--ink); border-color: transparent; padding: 4px 6px; }
+    body[data-skin="simple"] .dblock .d-name:focus { border-color: var(--purple-electric); }
+    body[data-skin="simple"] .dgroup.open .d-meta { padding: var(--s1) 0; }
+    body[data-skin="simple"] .d-sum {
+      grid-area: sum;
+      display: flex; gap: 6px; align-items: center;
+      appearance: none; border: 0; background: none;
+      padding: 4px 6px 6px; text-align: left;
+      font: 600 14px/1.3 "Space Grotesk", sans-serif;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted); cursor: pointer;
+    }
+    .d-sum.over { color: #b91c1c !important; }
+    .d-sum:focus-visible { outline: 2px solid var(--purple-electric); outline-offset: -2px; border-radius: 6px; }
+    .d-sum .chev { transition: transform 0.15s ease; }
+    .dgroup.open .d-sum .chev { transform: rotate(180deg); }
     /* Question first, answer second: the time you need to be ready leads. */
     body[data-skin="simple"] #mode-plan:not([hidden]) { display: flex; flex-direction: column; }
     body[data-skin="simple"] #target-card { order: 1; }
@@ -2697,7 +2784,30 @@
         <p class="d-warn" id="d-hero-warn" aria-live="polite" hidden></p>
       </section>
 
-      <h2>Your day<span class="view-toggle" role="group" aria-label="Which day">
+      <form class="dq" id="dq" autocomplete="off">
+        <div class="dq-row">
+          <input type="text" id="dq-text" aria-label="What’s on? Type several things, separated by commas"
+                 placeholder="climbing 10-12, lunch 12:30 45m, kids 3pm" enterkeyhint="done"/>
+          <button class="btn primary" type="submit">Add</button>
+        </div>
+        <ul class="dq-preview" id="dq-preview" aria-live="polite"></ul>
+      </form>
+
+      <section class="card db-card" aria-label="How full your day is">
+        <div class="db-heads"><span id="db-taken"></span><span class="db-free" id="db-free"></span></div>
+        <div class="db-bar" id="db-bar"></div>
+        <div class="db-ticks" id="db-ticks" aria-hidden="true"></div>
+        <p class="db-note" id="db-note"></p>
+        <div class="db-foot">
+          <button type="button" class="db-link" id="db-window-btn" aria-expanded="false" aria-controls="db-window"></button>
+          <button type="button" class="db-link" id="db-clear">Clear day</button>
+        </div>
+        <div class="db-window" id="db-window" hidden>
+          <input type="time" id="db-from" aria-label="Day starts"/> to <input type="time" id="db-to" aria-label="Day ends"/>
+        </div>
+      </section>
+
+      <h2>Your day<span class="view-toggle day-date" role="group" aria-label="Which day">
           <button type="button" id="d-date-today" aria-pressed="true">Today</button>
           <button type="button" id="d-date-tomorrow" aria-pressed="false">Tomorrow</button>
         </span></h2>
@@ -2706,7 +2816,7 @@
           <div class="d-list" id="d-list"></div>
           <div class="d-line" id="d-line" hidden></div>
         </div>
-        <p class="chips-empty" id="d-empty" hidden>Nothing planned yet. Drag a block up from the tray below, or tap one to add it.</p>
+        <p class="chips-empty" id="d-empty" hidden>Nothing planned yet. Type what’s on in the box above<span class="not-simple">, or tap a block in the tray below</span>.</p>
         <p class="d-hint" id="d-hint" hidden>Tip: give a block a place and the travel time from the previous place (or home) fills itself in.</p>
       </section>
 
@@ -6317,6 +6427,7 @@
       plan: 'Work backwards from when you need to be there. Add the steps, see when to start.',
       day: 'Pin the times that can’t move, drop in everything else, see when to leave.',
       now: 'The next thing you have to do, and when.',
+      simpleDay: 'Type what’s on, and see how much of the day it takes.',
       simple: 'When do you need to be ready? Add what you have to do first, and see when to start.',
       lists: 'The routines you run again and again. Tick them off, see them cleared.',
       todo: 'Get it out of your head. The most important thing stays on top.',
@@ -6436,12 +6547,9 @@
         dayState.blocks = saved.blocks.map(normalizeBlock);
         return;
       }
-      // First visit: the exact question this view exists to answer.
+      // First visit: empty. The box's placeholder shows what to type.
       dayState.baseDate = todayISO();
-      dayState.blocks = [
-        normalizeBlock({ name: 'Climb', duration: 1, unit: 'hr' }),
-        normalizeBlock({ name: 'Pick-up routine', duration: 30, unit: 'min', at: '15:00' }),
-      ];
+      dayState.blocks = [];
     }
 
     function addMin(d, m) { return new Date(d.getTime() + m * 60000); }
@@ -6574,6 +6682,7 @@
       if (m.sig !== dayRenderedSig) buildDayRows(m);
       patchDayRows(m);
       renderDayHero(m);
+      renderDayBar(m);
       // The arm strip rides along on this tab; its Start button's blocked
       // reason depends on the blocks just drawn.
       if (appMode === 'day') renderArm();
@@ -6584,7 +6693,7 @@
       $dList.innerHTML = '';
       m.items.forEach(({ b, i, leg }) => {
         const g = document.createElement('div');
-        g.className = 'dgroup';
+        g.className = 'dgroup' + (dayOpen.has(b.id) ? ' open' : '');
         g.dataset.id = b.id;
         let html = '';
         if (m.gapAt.has(i)) html += '<div class="dslack" data-slack></div>';
@@ -6613,6 +6722,7 @@
                  placeholder="${b.at ? 'What’s fixed? e.g. Pick-up' : 'What’s this block?'}" value="${escapeAttr(b.name)}"/>
           <div class="d-start" data-start></div>
           <button class="d-remove" type="button" data-action="remove" aria-label="Remove block">×</button>
+          <button class="d-sum" type="button" data-action="open" aria-expanded="${dayOpen.has(b.id)}" title="Change the time or length"><span data-sum></span><span class="chev" aria-hidden="true">▾</span></button>
           <div class="d-meta">
             ${b.steps ? `
             <button type="button" class="d-expand" data-action="expand" aria-expanded="${dayExpanded.has(b.id)}" title="Show the plan's steps">
@@ -6721,6 +6831,10 @@
         pill.title = it.mins ? `${fmtTime(it.start)} → ${fmtTime(it.end)}` : '';
         pill.classList.toggle('fixed', !!it.b.at);
         pill.classList.toggle('over', it.over && !it.b.at);
+        g.style.setProperty('--c', dayColor(it.i));
+        const sum = g.querySelector('[data-sum]');
+        sum.textContent = `${it.b.at ? '' : '~ '}${fmtTime(it.start)}–${fmtTime(it.end)} · ${fmtDuration(it.mins)}`;
+        sum.parentElement.classList.toggle('over', it.over);
         g.classList.toggle('done', it.mins > 0 && it.end <= now);
         g.classList.toggle('now', it.start <= now && now < it.end);
 
@@ -6833,6 +6947,323 @@
         $dHeroWarn.textContent = `${fmtDuration(-bad.slack)} too much before ${named(q)} at ${fmtTime(q.start)}. Shorten a block or move one out.`;
       }
       if (appMode === 'day') document.title = 'Your day — Backplan';
+    }
+
+    // ── Type a line, see the day fill up.
+    // "climbing 10-12, lunch 12:30 45m, pick up kids 3pm" → blocks.
+    // KEEP IN SYNC with ios DayLine.swift; both run the same cases (iOS
+    // -BPSelfCheck, section 5d).
+    const DL_T = String.raw`(\d{1,2})(?::(\d{2}))?(?:\s*([ap])\.?m\.?|([ap]))?(?![\w:])`;
+    const DL_RANGE = new RegExp(String.raw`(?<![\w:.])` + DL_T + String.raw`\s*(?:-|–|—|\bto\b|\buntil\b|\btill?\b)\s*` + DL_T, 'i');
+    const DL_BY = new RegExp(String.raw`\b(?:by|before|until|till?)\s+` + DL_T, 'i');
+    const DL_AT = new RegExp(String.raw`(?:\b(?:at|from|around|about)\s+|@\s*)` + DL_T, 'i');
+    const DL_ANY = new RegExp(String.raw`(?<![\w:.])` + DL_T, 'ig');
+    const DL_HM = /(?<![\w:.])(?:\d+\s*-\s*)?(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)(?:\s*(\d{1,2})\s*(?:minutes?|mins?|m)?(?![\w:]))?(?![a-z])/i;
+    const DL_M = /(?<![\w:.])(?:\d+\s*-\s*)?(\d+)\s*(?:minutes?|mins?|m)(?![a-z])/i;
+    const DL_GUESS = [
+      [/climb|gym|workout|dinner|supper|meeting|appointment|dentist|doctor/i, 60],
+      [/focus/i, 90], [/coffee/i, 20],
+      [/pick(?:ing)?[ -]?up|drop(?:ping)?[ -]?off|shower/i, 15],
+    ];
+
+    function dlClock(m, i) {
+      const h = Number(m[i]), min = Number(m[i + 1] || 0);
+      if (h > 24 || min > 59) return null;
+      const mer = h <= 12 && h > 0 ? (m[i + 2] || m[i + 3] || '').toLowerCase() : '';
+      const t = (mer ? h % 12 + (mer === 'p' ? 12 : 0) : h) * 60 + min;
+      // "14:00", "0:30" and "09:00" already say which half of the day.
+      return { t, sure: !!mer || h > 12 || h === 0 || m[i].length === 2 && m[i][0] === '0', typed: !!mer || m[i + 1] != null };
+    }
+    // No am/pm typed: 7–11 is morning, 12–6 is afternoon, unless the words or
+    // the thing before it on the line say otherwise ("kids 3, dinner 7").
+    function dlGuess(c, text, prev) {
+      if (c.sure) return c.t;
+      const am = c.t % 720, pm = am + 720;
+      if (/breakfast|morning|sunrise/i.test(text) && c.t < 720) return am;
+      if (/dinner|supper|evening|tonight|bedtime/i.test(text)) return pm;
+      const t = am >= 420 ? am : pm;
+      return prev != null && t < prev && pm >= prev ? pm : t;
+    }
+    function dlRange(a, b, text, prev) {
+      let s, e;
+      const after = x => { const r = [x % 720, x % 720 + 720, x % 720 + 1440].find(v => v > s); return r; };
+      if (!a.sure && b.sure) {
+        // "10-2pm": the latest start that is still before the end.
+        const am = a.t % 720;
+        const end = b.t <= am ? b.t + 1440 : b.t;
+        s = am + 720 < end ? am + 720 : am;
+      } else s = dlGuess(a, text, prev);
+      e = b.sure ? (b.t <= s ? b.t + 1440 : b.t) : after(b.t);
+      return { s: s % 1440, mins: e - s };
+    }
+    function parseDayLine(line) {
+      const out = [];
+      let prev = null;
+      line.split(/[,;\n]+|\bthen\b/i).forEach(raw => {
+        let t = ' ' + raw.trim() + ' ';
+        t = t.replace(/\bnoon\b/i, '12:00pm').replace(/\bmidnight\b/i, '12:00am');
+        let mins = null, at = null, edge = 'start';
+        const cut = (m) => { t = t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length); };
+
+        let m = /\b(?:an hour and a half|hour and a half)\b/i.exec(t);
+        if (m) { mins = 90; cut(m); }
+        else if ((m = /\bhalf (?:an )?hour\b/i.exec(t))) { mins = 30; cut(m); }
+        else if ((m = DL_HM.exec(t))) { mins = Math.round(Number(m[1]) * 60) + Number(m[2] || 0); cut(m); }
+        else if ((m = DL_M.exec(t))) { mins = Number(m[1]); cut(m); }
+        else if ((m = /\b(?:an|one) hour\b/i.exec(t))) { mins = 60; cut(m); }
+
+        if ((m = DL_RANGE.exec(t))) {
+          const a = dlClock(m, 1), b = dlClock(m, 5);
+          if (a && b) {
+            const r = dlRange(a, b, t, prev);
+            at = r.s; mins = r.mins; cut(m);
+          }
+        }
+        if (at == null) {
+          let c = null;
+          if ((m = DL_BY.exec(t)) && (c = dlClock(m, 1))) edge = 'end';
+          else if ((m = DL_AT.exec(t))) c = dlClock(m, 1);
+          if (!c) {
+            // A bare number is a time only at the very end ("lunch 12"), and
+            // not when it's counting something ("dinner for 4").
+            for (const x of t.matchAll(DL_ANY)) {
+              const k = dlClock(x, 1);
+              const bareOK = !t.slice(x.index + x[0].length).trim() && !/\b(?:for|with)\s*$/i.test(t.slice(0, x.index));
+              if (k && (k.typed || bareOK)) { c = k; m = x; break; }
+            }
+          }
+          if (c) { at = dlGuess(c, t, prev) % 1440; cut(m); }
+        }
+
+        let name = t.replace(/\s+/g, ' ').trim();
+        for (let was = null; was !== name;) {
+          was = name;
+          name = name
+            .replace(/^(?:and|also|at|from|for|by|around|about)\s+/i, '')
+            .replace(/\s+(?:and|at|from|for|by|around|about|starting)$/i, '')
+            .replace(/^(?:and|at|from|for|by|around|about)$/i, '')
+            .replace(/^[\s\-–—:.@~()]+|[\s\-–—:.@~(]+$/g, '');
+        }
+        if (mins != null) mins = Math.min(1440, mins) || null;
+        if (at != null) prev = at;
+        const last = out[out.length - 1];
+        if (!name) {
+          // "climbing, 10-12": a bare time belongs to the thing before it.
+          if (last && at != null && last.at == null) { last.at = at; last.edge = edge; }
+          if (last && mins != null && last.guessed) { last.mins = mins; last.guessed = false; }
+          return;
+        }
+        const guess = DL_GUESS.find(([re]) => re.test(name));
+        out.push({
+          name: name[0].toUpperCase() + name.slice(1),
+          at, edge,
+          mins: mins ?? (guess ? guess[1] : 30),
+          guessed: mins == null,
+        });
+      });
+      return out;
+    }
+    const minsHHMM = t => pad2(Math.floor(t / 60)) + ':' + pad2(t % 60);
+
+    // Put a parsed line on the day. Timed things land in clock order; untimed
+    // ones stay next to their neighbour on the line.
+    function addDayLine(parsed) {
+      const made = parsed.map(p => {
+        const hr = p.mins >= 60 && p.mins % 30 === 0;
+        return normalizeBlock({ name: p.name, duration: hr ? p.mins / 60 : p.mins, unit: hr ? 'hr' : 'min',
+          at: p.at == null ? null : minsHHMM(p.at), edge: p.edge });
+      });
+      const blocks = dayState.blocks;
+      made.forEach((b) => {
+        if (!b.at) return;
+        const startOf = x => dayMinute(dayClock(x.at)) - (x.edge === 'end' && !x.steps ? stepMinutes(x) : 0);
+        const t = startOf(b);
+        let idx = computeDay().items.findIndex(it => dayMinute(it.start) >= t);
+        if (idx < 0) idx = blocks.length;
+        // Never ahead of something pinned earlier.
+        blocks.forEach((x, i) => { if (x.at && startOf(x) < t) idx = Math.max(idx, i + 1); });
+        blocks.splice(idx, 0, b);
+      });
+      made.forEach((b, i) => {
+        if (b.at) return;
+        const before = i > 0 ? blocks.indexOf(made[i - 1]) : -1;
+        const next = before < 0 ? made.slice(i + 1).find(x => x.at) : null;
+        blocks.splice(before >= 0 ? before + 1 : next ? blocks.indexOf(next) : blocks.length, 0, b);
+      });
+      persistDay();
+      drawDay();
+      made.forEach(b => {
+        const g = $dList.querySelector(`.dgroup[data-id="${CSS.escape(b.id)}"]`);
+        if (g) { g.classList.add('d-new'); setTimeout(() => g.classList.remove('d-new'), 1500); }
+      });
+    }
+
+    const $dq = document.getElementById('dq');
+    const $dqText = document.getElementById('dq-text');
+    const $dqPreview = document.getElementById('dq-preview');
+    $dqText.addEventListener('input', () => {
+      $dqPreview.innerHTML = parseDayLine($dqText.value).map(p => {
+        const d = new Date(2000, 0, 1);
+        const at = p.at == null ? null : addMin(d, p.at);
+        const when = !at ? 'fits around the rest' : p.edge === 'end' ? `done by ${fmtTime(at)}` : `${fmtTime(at)}–${fmtTime(addMin(at, p.mins))}`;
+        return `<li><b>${escapeAttr(p.name)}</b> ${when} · ${p.guessed ? 'about ' : ''}${fmtDuration(p.mins)}</li>`;
+      }).join('');
+    });
+    $dq.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const parsed = parseDayLine($dqText.value);
+      if (!parsed.length) return;
+      $dqText.value = '';
+      $dqPreview.innerHTML = '';
+      addDayLine(parsed);
+    });
+
+    // ── The bar: your waking day, to scale. Counted a minute at a time, so
+    // overlapping blocks are never counted twice. KEEP IN SYNC with ios DayBar.
+    const KEY_DAY_WINDOW = 'backplan:dayWindow';
+    const DAY_COLORS = ['#A3E635', '#C4B5FD', '#FCD34D', '#7DD3FC', '#F9A8D4'];
+    const dayColor = i => DAY_COLORS[i % DAY_COLORS.length];
+    const dayWindow = { from: '08:00', to: '21:00' };
+    try {
+      const w = JSON.parse(localStorage.getItem(KEY_DAY_WINDOW) || 'null');
+      if (w && /^\d{2}:\d{2}$/.test(w.from) && /^\d{2}:\d{2}$/.test(w.to)) Object.assign(dayWindow, { from: w.from, to: w.to });
+    } catch {}
+
+    // Clock minutes from the Day's own midnight (negative the evening before).
+    function dayMinute(d) {
+      const base = dayClock('00:00');
+      const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - base) / 86400000);
+      return days * 1440 + d.getHours() * 60 + d.getMinutes();
+    }
+    function computeDayBar(m) {
+      const hm = s => Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
+      const from = hm(dayWindow.from);
+      let to = hm(dayWindow.to);
+      if (to <= from) to += 1440;   // up past midnight
+      const segs = [];
+      const add = (it, travel, name, start, mins) => {
+        if (mins <= 0) return;
+        const s = dayMinute(start);
+        segs.push({ id: it.b.id, i: it.i, travel, name, s, e: s + mins, over: it.over });
+      };
+      m.items.forEach(it => {
+        const name = (it.b.name || '').trim() || 'Block';
+        if (it.leg) add(it, true, `${travelMode(it.leg.mode).label} to ${it.leg.to.label}`, it.leg.start, it.leg.mins);
+        if (!it.comp) { add(it, false, name, it.start, it.mins); return; }
+        // A plan-block: its travel steps are travel, runs of the rest are it.
+        let runAt = 0, run = 0;
+        const flush = () => { add(it, false, name, addMin(it.start, runAt), run); run = 0; };
+        it.comp.rows.forEach(r => {
+          if (r.leg) { flush(); add(it, true, r.name, addMin(it.start, r.offset), r.mins); }
+          else { if (!run) runAt = r.offset; run += r.mins; }
+        });
+        flush();
+      });
+      // Draw the waking day, stretched to whole hours if something sticks out.
+      const lo = Math.max(-1440, Math.min(from, ...segs.map(x => Math.floor(x.s / 60) * 60)));
+      const hi = Math.min(2880, Math.max(to, ...segs.map(x => Math.ceil(x.e / 60) * 60)));
+      const at = new Uint8Array(hi - lo);   // 0 free, 1 travel, 2 doing
+      segs.forEach(x => {
+        for (let k = Math.max(lo, x.s); k < Math.min(hi, x.e); k++) at[k - lo] = Math.max(at[k - lo], x.travel ? 1 : 2);
+      });
+      let taken = 0, travel = 0, free = 0, run = 0, best = 0, bestAt = from;
+      for (let k = lo; k < hi; k++) {
+        const v = at[k - lo];
+        if (v) taken++;
+        if (v === 1) travel++;
+        if (k < from || k >= to) continue;
+        if (v) { run = 0; continue; }
+        free++;
+        if (++run > best) { best = run; bestAt = k - run + 1; }
+      }
+      return { from, to, lo, hi, segs, taken, travel, free, best, bestAt,
+        pct: Math.round((to - from - free) / (to - from) * 100) };
+    }
+
+    const $dbBar = document.getElementById('db-bar');
+    const $dbWindow = document.getElementById('db-window');
+    const $dbWindowBtn = document.getElementById('db-window-btn');
+    const $dbFrom = document.getElementById('db-from');
+    const $dbTo = document.getElementById('db-to');
+    let dayBarHTML = null;
+    function renderDayBar(m) {
+      const b = computeDayBar(m);
+      const clock = t => fmtTime(addMin(new Date(2000, 0, 1), t));
+      const pct = t => ((t - b.lo) / (b.hi - b.lo) * 100).toFixed(3) + '%';
+      const wide = t => ((t / (b.hi - b.lo)) * 100).toFixed(3) + '%';
+      const px = ($dbBar.clientWidth || 320) / (b.hi - b.lo);
+      let html = '';
+      if (b.lo < b.from) html += `<i class="off" style="left:0;width:${wide(b.from - b.lo)}"></i>`;
+      if (b.hi > b.to) html += `<i class="off" style="left:${pct(b.to)};width:${wide(b.hi - b.to)}"></i>`;
+      b.segs.forEach(x => {
+        const w = (x.e - x.s) * px;
+        const label = !x.travel && w >= Math.min(44, x.name.length * 6 + 6) ? escapeAttr(x.name) : '';
+        const said = `${escapeAttr(x.name)}, ${clock(x.s)} to ${clock(x.e)}, ${fmtDuration(x.e - x.s)}`;
+        html += `<button type="button" class="db-seg${x.travel ? ' travel' : ''}${x.over ? ' over' : ''}" data-id="${escapeAttr(x.id)}"
+          style="left:${pct(x.s)};width:${wide(x.e - x.s)}${x.travel ? '' : `;background-color:${dayColor(x.i)}`}"
+          title="${said}" aria-label="${said}">${label}</button>`;
+      });
+      const now = dayMinute(new Date());
+      if (dayOffset() === 0 && now > b.lo && now < b.hi) html += `<i class="db-now" style="left:${pct(now)}"></i>`;
+      if (html !== dayBarHTML) { $dbBar.innerHTML = html; dayBarHTML = html; }
+
+      const every = (b.hi - b.lo) > 14 * 60 ? 180 : 120;
+      let ticks = '';
+      for (let t = b.lo; t <= b.hi; t += every) {
+        const h = ((t / 60) % 24 + 24) % 24;
+        const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
+        ticks += `<span${t === b.hi ? ' class="last"' : ''} style="left:${pct(t)}">${hh % 12 || 12}${mm ? ':' + pad2(mm) : ''}${hh < 12 ? 'a' : 'p'}</span>`;
+      }
+      document.getElementById('db-ticks').innerHTML = ticks;
+
+      document.getElementById('db-taken').textContent = b.taken ? `${fmtDuration(b.taken)} taken` : 'Nothing on yet';
+      document.getElementById('db-free').textContent = `${fmtDuration(b.free)} free`;
+      const bits = [];
+      if (b.taken) bits.push(`${b.pct}% of your day`);
+      if (b.travel) bits.push(`${fmtDuration(b.travel)} of it travel`);
+      if (b.taken && b.best) bits.push(`longest free stretch ${fmtDuration(b.best)}, ${clock(b.bestAt)}–${clock(b.bestAt + b.best)}`);
+      const $note = document.getElementById('db-note');
+      $note.textContent = bits.join(' · ');
+      $note.hidden = !bits.length;
+      $dbWindowBtn.textContent = `Day runs ${clock(b.from)}–${clock(b.to)}`;
+      document.getElementById('db-clear').hidden = !m.items.length;
+    }
+    $dbWindowBtn.addEventListener('click', () => {
+      $dbWindow.hidden = !$dbWindow.hidden;
+      $dbWindowBtn.setAttribute('aria-expanded', String(!$dbWindow.hidden));
+      $dbFrom.value = dayWindow.from;
+      $dbTo.value = dayWindow.to;
+    });
+    $dbWindow.addEventListener('change', () => {
+      if (!$dbFrom.value || !$dbTo.value) return;
+      dayWindow.from = $dbFrom.value;
+      dayWindow.to = $dbTo.value;
+      try { localStorage.setItem(KEY_DAY_WINDOW, JSON.stringify(dayWindow)); } catch {}
+      drawDay();
+    });
+    document.getElementById('db-clear').addEventListener('click', () => {
+      if (!confirm('Clear everything from your day?')) return;
+      dayState.blocks = [];
+      persistDay();
+      drawDay();
+    });
+    // Tap a block on the bar: its row opens, ready to change.
+    $dbBar.addEventListener('click', (e) => {
+      const seg = e.target.closest('.db-seg');
+      if (!seg) return;
+      setDayOpen(seg.dataset.id, true);
+      flashBlock(seg.dataset.id);
+    });
+    window.addEventListener('resize', () => { if (appMode === 'day') renderDayBar(computeDay()); });
+
+    // Simple's rows are one line until opened. View state only, not saved.
+    const dayOpen = new Set();
+    function setDayOpen(id, open) {
+      if (open) dayOpen.add(id); else dayOpen.delete(id);
+      const g = $dList.querySelector(`.dgroup[data-id="${CSS.escape(id)}"]`);
+      if (!g) return;
+      g.classList.toggle('open', open);
+      g.querySelector('.d-sum').setAttribute('aria-expanded', String(open));
     }
 
     // ── Tray
@@ -6957,6 +7388,9 @@
         return;
       } else if (action === 'bridge') {
         b.bridge = !b.bridge;
+      } else if (action === 'open') {
+        setDayOpen(b.id, !dayOpen.has(b.id));
+        return;
       } else if (action === 'expand') {
         // Pure view state: flip it in place, no redraw.
         const open = !dayExpanded.has(b.id);
@@ -7605,9 +8039,7 @@
     function applySkin() {
       document.body.dataset.skin = skin;
       $tabNow.hidden = skin !== 'now';
-      // Simple's bar is Plan · Checklists · To-do; Day and Now live behind More options.
-      $tabDay.hidden = skin === 'simple';
-      document.querySelector('.mode-tabs').classList.toggle('many', skin !== 'simple');
+      document.querySelector('.mode-tabs').classList.add('many');
       // Simple: one way out, to everything. Classic / Now: the way back, plus
       // the existing Classic <-> Now switch.
       const next = skin === 'simple' ? 'classic' : skin === 'now' ? 'classic' : 'now';
@@ -7657,10 +8089,9 @@
     $tabNow.addEventListener('click', () => setAppMode('now'));
 
     function setAppMode(mode) {
-      // Checklists and To-do are in every skin; Simple has no Day or Now.
-      appMode = mode === 'lists' || mode === 'todo' ? mode
-        : skin === 'simple' ? 'plan'
-        : mode === 'day' ? 'day' : (mode === 'now' && skin === 'now') ? 'now' : 'plan';
+      // Every tab but Now is in every skin.
+      appMode = mode === 'lists' || mode === 'todo' || mode === 'day' ? mode
+        : (mode === 'now' && skin === 'now') ? 'now' : 'plan';
       $modePlan.hidden = appMode !== 'plan';
       $modeDay.hidden = appMode !== 'day';
       $modeNow.hidden = appMode !== 'now';
@@ -7671,7 +8102,8 @@
       $tabDay.setAttribute('aria-selected', String(appMode === 'day'));
       $tabLists.setAttribute('aria-selected', String(appMode === 'lists'));
       $tabTodo.setAttribute('aria-selected', String(appMode === 'todo'));
-      $thesis.textContent = skin === 'simple' && appMode === 'plan' ? THESIS.simple : THESIS[appMode];
+      $thesis.textContent = skin !== 'simple' ? THESIS[appMode]
+        : appMode === 'plan' ? THESIS.simple : appMode === 'day' ? THESIS.simpleDay : THESIS[appMode];
       // Now is a skin's home, not a Classic tab — don't hand it to Classic.
       if (appMode !== 'now') { try { localStorage.setItem(KEY_MODE, appMode); } catch {} }
       // The arm strip follows the tab, so the Day can start (and show) the

@@ -27,6 +27,7 @@ struct SimplePlanView: View {
                         .foregroundStyle(.bpMuted)
                         .plainRow()
                 }
+                PlanBanners()
                 targetSection(store: $store)
                 resultSection(result)
                 stepsSection(store: $store, result: result)
@@ -56,7 +57,7 @@ struct SimplePlanView: View {
                     Button("More options") { skin = Skin.classic }
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.bpPurpleElectric)
-                        .accessibilityHint("Opens the full app: Day, Now, sleep, travel, places and templates")
+                        .accessibilityHint("Opens the full app: Now, sleep, travel, places and templates")
                 }
             }
             .confirmationDialog("Clear all steps?", isPresented: $showingClearConfirm, titleVisibility: .visible) {

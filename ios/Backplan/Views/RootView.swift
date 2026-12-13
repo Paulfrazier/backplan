@@ -8,7 +8,7 @@ import SwiftUI
 /// separately, so flipping back to Classic can never land on a tag it lacks.
 struct RootView: View {
     @AppStorage("backplan.mode") private var mode = "plan"
-    /// Simple's tab: "plan" / "lists" / "todo". Anything else reads as "plan".
+    /// Simple's tab: "plan" / "day" / "lists" / "todo". Anything else reads as "plan".
     @AppStorage("backplan.simpleTab") private var simpleTab = "plan"
     @AppStorage(Skin.storageKey) private var skin = Skin.simple
     /// Now tab showing (Now skin only). Entering the skin always opens on it.
@@ -31,8 +31,8 @@ struct RootView: View {
         // widget can deliver the link before this view first appears.
         .onChange(of: router.tabRequest, initial: true) { _, request in
             guard let request else { return }
-            // Simple's plan is one screen; a widget's Now / Day link opens it.
-            if skin == Skin.simple { simpleTab = "plan"; return }
+            // Simple has no Now; that link opens its plan.
+            if skin == Skin.simple { simpleTab = request.tab == "day" ? "day" : "plan"; return }
             if request.tab == "now" {
                 if skin == Skin.now { onNow = true } else { mode = request.classicTab }
             } else {
@@ -45,13 +45,17 @@ struct RootView: View {
 
     private var simpleTabs: some View {
         let selection = Binding<String>(
-            get: { ["plan", "lists", "todo"].contains(simpleTab) ? simpleTab : "plan" },
+            get: { ["plan", "day", "lists", "todo"].contains(simpleTab) ? simpleTab : "plan" },
             set: { simpleTab = $0 }
         )
         return TabView(selection: selection) {
             SimplePlanView()
                 .tabItem { Label("Plan", systemImage: "arrow.uturn.backward.circle") }
                 .tag("plan")
+            DayView()
+                .environment(\.simpleSkin, true)
+                .tabItem { Label("Day", systemImage: "calendar.day.timeline.left") }
+                .tag("day")
             ChecklistsView()
                 .tabItem { Label("Checklists", systemImage: "checklist") }
                 .tag("lists")

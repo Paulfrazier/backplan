@@ -5,6 +5,34 @@ Roadmap for features beyond the MVP. Backplan is a single-file static app
 no-backend / client-only solutions where possible.
 
 ## Done
+- [x] **Type a line, see the day fill up** — web + iOS. Paul (Dec 13): "yesterday
+  was going rock climbing, then lunch, then picking up kids. thinking if I have a
+  flow that allows me to easily enter those tasks give them times, and visualize
+  how much of the day it eats."
+  - **One box.** `climbing 10-12, lunch 12:30 45m, pick up kids 3pm` → Day blocks,
+    with what it understood shown as you type. Commas, new lines or "then"
+    separate things. No am/pm: 7–11 is morning, 12–6 afternoon, unless the words
+    (dinner, breakfast) or the thing before it on the line say otherwise. "by 5"
+    pins the end. No length: a usual one, shown as "about".
+  - **Placement.** Timed things go in clock order; untimed ones stay beside their
+    neighbour on the line and float by the usual Day rules (backwards from the
+    next pin).
+  - **The bar.** The waking day to scale (8 AM–9 PM, editable, per device), travel
+    hatched, now marked. Taken / free / % / longest free stretch, counted a minute
+    at a time so overlaps count once. Free is only within the waking day; a late
+    movie stretches the bar (shaded) and counts as taken. Tap a block to open it.
+  - **Day is in Simple mode**: box, bar, one-line rows that open to the existing
+    controls. Leave-by card, countdown and tray stay in Classic / Now. Simple's
+    Plan now shows the "Back to your day" and set-aside banners, since a block can
+    lead there.
+  - A first visit starts empty; the seeded Climb / Pick-up demo blocks would have
+    mixed with what you typed.
+  - Mirrored: web `parseDayLine` / `addDayLine` / `computeDayBar` ↔ iOS `DayLine`,
+    `PlanStore.addDayLine`, `DayBar`.
+  - Verified: web headless (phone + desktop widths); iOS `-BPSelfCheck` 5d (28 new
+    checks). Real taps on iOS unverified.
+  - Not done: saving places from Simple (travel needs a place set up under More
+    options), calendar import, looking back at past days.
 - [x] **How long a checklist takes, and checklists in the Day** — web + iOS.
   Paul (Dec 7): "did you not build in how long a task takes … item is fine i
   guess, i def want ability to just set a time for whole list even if items

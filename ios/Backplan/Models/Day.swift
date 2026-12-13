@@ -129,12 +129,6 @@ struct DayPlan: Codable, Equatable, Sendable {
         DayPlan(date: .today, blocks: blocks,
                 baseDate: LocalDay.key(effectiveDay(now: now, calendar: calendar), calendar: calendar))
     }
-
-    /// First visit: the exact question the Day view exists to answer.
-    static let seed = DayPlan(blocks: [
-        DayBlock(name: "Climb", duration: 1, unit: .hr),
-        DayBlock(name: "Pick-up routine", duration: 30, unit: .min, at: "15:00"),
-    ])
 }
 
 /// Something you can drop onto the day from the tray.

@@ -6,7 +6,14 @@ import UniformTypeIdentifiers
 struct DayView: View {
     @Environment(PlanStore.self) private var store
     @Environment(ChecklistStore.self) private var checklists
+    @Environment(\.simpleSkin) private var simple
     @AppStorage("backplan.mode") private var mode = "plan"
+    @AppStorage("backplan.simpleTab") private var simpleTab = "plan"
+    @AppStorage(Skin.storageKey) private var skin = Skin.simple
+    @AppStorage(DayBar.fromKey) private var wakeFrom = DayBar.defaultFrom
+    @AppStorage(DayBar.toKey) private var wakeTo = DayBar.defaultTo
+    /// Simple's rows are one line until opened.
+    @State private var opened: Set<UUID> = []
     @State private var editMode: EditMode = .inactive
     @State private var expanded: Set<UUID> = DayView.debugExpanded
     @State private var scrollTarget: UUID?
@@ -37,7 +44,10 @@ struct DayView: View {
             ScrollViewReader { proxy in
                 List {
                     Section {
-                        DayHeroView(status: status).plainDayRow()
+                        // Simple is the box, the bar and the list.
+                        if !simple { DayHeroView(status: status).plainDayRow() }
+                        DayQuickEntry().plainDayRow()
+                        dayBar(result, now: now).plainDayRow()
                     }
                     Section {
                         blockRows(result, now: now, store: $store)
@@ -52,9 +62,11 @@ struct DayView: View {
                 .background(.bpPaper)
                 .scrollDismissesKeyboard(.interactively)
                 .safeAreaInset(edge: .bottom) {
-                    VStack(spacing: 0) {
-                        ArmBar(source: .day)
-                        DayTrayView(onAdd: { id in scrollTarget = id }, onNewPlan: { request(.newPlan(nil)) })
+                    if !simple {
+                        VStack(spacing: 0) {
+                            ArmBar(source: .day)
+                            DayTrayView(onAdd: { id in scrollTarget = id }, onNewPlan: { request(.newPlan(nil)) })
+                        }
                     }
                 }
                 .onChange(of: scrollTarget) { _, id in
@@ -66,12 +78,7 @@ struct DayView: View {
                 .onChange(of: store.dayScrollRequest, initial: true) { _, id in
                     guard let id else { return }
                     store.dayScrollRequest = nil
-                    scrollTarget = id
-                    withAnimation { flashID = id }
-                    Task {
-                        try? await Task.sleep(for: .seconds(1.5))
-                        withAnimation { if flashID == id { flashID = nil } }
-                    }
+                    land(on: id)
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -81,7 +88,15 @@ struct DayView: View {
                         .font(.display(22))
                         .foregroundStyle(.bpPurple)
                 }
-                ToolbarItem(placement: .topBarTrailing) { SkinSwitchButton() }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if simple {
+                        Button("More options") { mode = "day"; skin = Skin.classic }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.bpPurpleElectric)
+                    } else {
+                        SkinSwitchButton()
+                    }
+                }
             }
         }
         .tint(.bpPurpleElectric)
@@ -98,6 +113,29 @@ struct DayView: View {
         } message: {
             // KEEP IN SYNC with the web setAsideOpenPlan confirm.
             Text("You already have a plan set aside. The one open in Plan takes its place; the older one is discarded.")
+        }
+    }
+
+    private func dayBar(_ result: DayResult, now: Date) -> some View {
+        let dayStart = store.day.effectiveDay(now: now)
+        return DayBarView(
+            bar: DayBar(result, dayStart: dayStart, from: wakeFrom, to: wakeTo),
+            now: store.day.isToday(now: now) ? DayBar.minute(now, dayStart: dayStart) : nil,
+            onTap: { id in
+                withAnimation { _ = opened.insert(id) }
+                land(on: id)
+            },
+            onClear: { withAnimation { store.day.blocks = [] } }
+        )
+    }
+
+    /// Scroll to a block and outline it for a moment.
+    private func land(on id: UUID) {
+        scrollTarget = id
+        withAnimation { flashID = id }
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            withAnimation { if flashID == id { flashID = nil } }
         }
     }
 
@@ -121,6 +159,10 @@ struct DayView: View {
                     expanded: Binding(
                         get: { expanded.contains(block.id) },
                         set: { if $0 { expanded.insert(block.id) } else { expanded.remove(block.id) } }
+                    ),
+                    opened: Binding(
+                        get: { opened.contains(block.id) },
+                        set: { if $0 { opened.insert(block.id) } else { opened.remove(block.id) } }
                     ),
                     onEditPlan: { request(.open(block.id)) },
                     onMakePlan: { request(.makePlan(block.id)) }
@@ -164,11 +206,12 @@ struct DayView: View {
     private func footer(_ result: DayResult) -> some View {
         let s = store
         if result.items.isEmpty {
-            Text("Nothing planned yet. Long-press a block in the tray and drag it up, or tap one to add it.")
+            Text(simple ? "Nothing planned yet. Type what’s on in the box above."
+                 : "Nothing planned yet. Type what’s on in the box above, or tap a block in the tray below.")
                 .font(.subheadline)
                 .foregroundStyle(.bpMuted)
                 .plainDayRow()
-        } else if !s.day.blocks.contains(where: { $0.placeID != nil || ($0.steps?.contains { $0.travel?.to != nil } ?? false) }) {
+        } else if !simple, !s.day.blocks.contains(where: { $0.placeID != nil || ($0.steps?.contains { $0.travel?.to != nil } ?? false) }) {
             Text(s.places.isEmpty
                  ? "Tip: save home and a few spots under Plan → Places, then give blocks a place — travel time between them fills itself in."
                  : "Tip: give a block a place and the travel time from the previous place (or home) fills itself in.")
@@ -220,6 +263,7 @@ struct DayView: View {
         case .newPlan(let index): store.newPlanBlock(at: index)
         }
         mode = "plan"
+        simpleTab = "plan"
     }
 
     private static var debugExpanded: Set<UUID> {

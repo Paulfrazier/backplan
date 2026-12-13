@@ -5,7 +5,9 @@ import SwiftUI
 struct DayBlockRow: View {
     @Environment(PlanStore.self) private var store
     @Environment(ChecklistStore.self) private var checklists
+    @Environment(\.simpleSkin) private var simple
     @AppStorage("backplan.mode") private var mode = "day"
+    @AppStorage("backplan.simpleTab") private var simpleTab = "plan"
     @Binding var block: DayBlock
     let item: DayItem
     let gap: DayGap?
@@ -14,6 +16,8 @@ struct DayBlockRow: View {
     let linked: Bool
     let now: Date
     @Binding var expanded: Bool
+    /// Simple only: the controls are showing.
+    @Binding var opened: Bool
     let onEditPlan: () -> Void
     /// Plain blocks only: break this block into steps in Plan, linked.
     let onMakePlan: () -> Void
@@ -34,7 +38,55 @@ struct DayBlockRow: View {
 
     // MARK: Card
 
+    @ViewBuilder
     private var card: some View {
+        if simple { simpleCard } else { fullCard }
+    }
+
+    /// One line, colour-matched to the bar; tap it for the same controls.
+    private var simpleCard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            TextField("What’s this block?", text: $block.name)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.bpInk)
+                .submitLabel(.done)
+            Button { withAnimation { opened.toggle() } } label: {
+                HStack(spacing: 6) {
+                    Text("\(block.isAnchor ? "" : "~ ")\(Fmt.time(item.start))–\(Fmt.time(item.end)) · \(Fmt.duration(item.minutes))")
+                        .monospacedDigit()
+                    Image(systemName: "chevron.down")
+                        .rotationEffect(.degrees(opened ? 180 : 0))
+                    Spacer(minLength: 0)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(item.over ? Color(hex: 0xB91C1C) : .bpMuted)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(opened ? "Hides the controls" : "Change the time or length")
+            if opened {
+                Group {
+                    if block.isPlan { planControls } else { plainControls }
+                    if block.isPlan && expanded, let comp = item.comp { stepList(comp) }
+                }
+                .padding(.top, 6)
+            }
+        }
+        .padding(.vertical, 10)
+        .padding(.leading, 20)
+        .padding(.trailing, 12)
+        .background(alignment: .leading) {
+            ZStack(alignment: .leading) {
+                Color.bpCard
+                DayBarView.color(item.index).frame(width: 8)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.bpInk, lineWidth: 2))
+    }
+
+    private var fullCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 TextField(block.isAnchor ? "What’s fixed? e.g. Pick-up" : "What’s this block?", text: $block.name)
@@ -90,7 +142,7 @@ struct DayBlockRow: View {
             HStack(spacing: 8) {
                 durationField
                 Spacer(minLength: 0)
-                placeMenu
+                if !simple || !places.isEmpty { placeMenu }
             }
             pinControls
             if let lid = block.checklist, let list = checklists.list(lid) { checklistControls(list) }
@@ -149,6 +201,7 @@ struct DayBlockRow: View {
             Button {
                 checklists.open(list.id, from: "day")
                 mode = "lists"
+                simpleTab = "lists"
             } label: {
                 Label("\(status)", systemImage: "checklist")
                     .font(.footnote.weight(.bold))
